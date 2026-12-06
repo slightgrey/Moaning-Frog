@@ -18,23 +18,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.moaningfrog.Online
 import com.moaningfrog.data.remote.GroupCode
+import com.moaningfrog.data.remote.GroupName
 import com.moaningfrog.data.remote.GroupRepository
 import com.moaningfrog.ui.components.BigButton
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.SoftButton
 import kotlinx.coroutines.launch
 
-/** Create a new group (and share its code) or join one with a code. */
+/** Join a group with a code a friend sent, or create a new named group (its code is generated). */
 @Composable
-fun GroupPicker(online: Online, nickname: String, onGroupChosen: (code: String, created: Boolean) -> Unit) {
+fun GroupPicker(online: Online, onGroupChosen: (code: String, name: String, created: Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
+    var groupName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var joinMessage by remember { mutableStateOf<String?>(null) }
+    var createMessage by remember { mutableStateOf<String?>(null) }
 
     Panel {
-        Text("Play with your group", style = MaterialTheme.typography.titleLarge, color = Color.White)
-        Text("Everyone in a group sees one shared ranking. Create a group and share the code, or type the code a friend sent you.", color = Color.White)
+        Text("Join a group", style = MaterialTheme.typography.titleLarge, color = Color.White)
+        Text("Everyone in a group sees one shared ranking. Type the code a friend sent you.", color = Color.White)
         OutlinedTextField(
             value = code,
             onValueChange = { code = GroupCode.normalize(it).take(GroupCode.LENGTH) },
@@ -45,40 +48,56 @@ fun GroupPicker(online: Online, nickname: String, onGroupChosen: (code: String, 
         )
         BigButton("Join group", enabled = !busy && GroupCode.isValid(code), onClick = {
             busy = true
-            message = null
+            joinMessage = null
             scope.launch {
                 when (val r = online.groups.joinGroup(code)) {
-                    is GroupRepository.Result.Ok -> onGroupChosen(r.code, false)
-                    GroupRepository.Result.NotFound -> message = "No group with code $code."
-                    GroupRepository.Result.InvalidCode -> message = "Codes are 6 letters and numbers."
-                    is GroupRepository.Result.Failed -> message = r.message
+                    is GroupRepository.Result.Ok -> onGroupChosen(r.code, r.name, false)
+                    GroupRepository.Result.NotFound -> joinMessage = "No group with code $code."
+                    GroupRepository.Result.InvalidCode -> joinMessage = "Codes are 6 letters and numbers."
+                    is GroupRepository.Result.Failed -> joinMessage = r.message
                 }
                 busy = false
             }
         })
-        SoftButton("Create a new group", enabled = !busy, onClick = {
+        joinMessage?.let { Text(it, color = Sun) }
+    }
+    Panel {
+        Text("Start a new group", style = MaterialTheme.typography.titleLarge, color = Color.White)
+        Text("Name it, and you'll get a code to share.", color = Color.White)
+        OutlinedTextField(
+            value = groupName,
+            onValueChange = { groupName = it.take(GroupName.MAX) },
+            label = { Text("Group name") },
+            placeholder = { Text("e.g. Friday Karaoke Crew") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SoftButton("Create group", enabled = !busy && GroupName.isValid(groupName), onClick = {
             busy = true
-            message = null
+            createMessage = null
             scope.launch {
-                when (val r = online.groups.createGroup(nickname)) {
-                    is GroupRepository.Result.Ok -> onGroupChosen(r.code, true)
-                    is GroupRepository.Result.Failed -> message = r.message
-                    else -> message = "Couldn't create the group."
+                when (val r = online.groups.createGroup(groupName)) {
+                    is GroupRepository.Result.Ok -> onGroupChosen(r.code, r.name, true)
+                    is GroupRepository.Result.Failed -> createMessage = r.message
+                    else -> createMessage = "Couldn't create the group."
                 }
                 busy = false
             }
         })
-        message?.let { Text(it, color = Sun) }
+        createMessage?.let { Text(it, color = Sun) }
     }
 }
 
 @Composable
-fun ShareCodeButton(code: String) {
+fun ShareCodeButton(code: String, name: String) {
     val context = LocalContext.current
     SoftButton("Share code $code", onClick = {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "Join my Moaning Frog group! Code: $code")
+            val group = GroupName.clean(name)
+            val who = if (group.isBlank()) "my Moaning Frog group" else "\"$group\" on Moaning Frog"
+            putExtra(Intent.EXTRA_TEXT, "Join $who! Code: $code")
         }
         context.startActivity(Intent.createChooser(send, "Share group code"))
     })

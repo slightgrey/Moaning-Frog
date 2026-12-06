@@ -41,11 +41,11 @@ import com.moaningfrog.ui.Sun
 import kotlinx.coroutines.delay
 
 /** The words that take turns in the prompt: "Make some ___ to swim!". */
-private val PromptWords = listOf("UNGOL", "NOISE")
+private val PromptWords = listOf("UNGOL", "MOAN")
 private const val PROMPT_WORD_MS = 1200L
 
 /**
- * The big "Make some [UNGOL / NOISE] to swim!" prompt. The key word sits in a glowing, pulsing
+ * The big "Make some [UNGOL / MOAN] to swim!" prompt. The key word sits in a glowing, pulsing
  * pill and slides to the next word every [PROMPT_WORD_MS]. With [useMic] false it says
  * "Tap to swim!" instead. [backdrop] adds a dark plate for reading over the moving pond.
  */

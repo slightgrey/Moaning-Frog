@@ -103,7 +103,7 @@ fun CalibrationScreen(
             CalStep.Quiet, CalStep.Loud -> {
                 Panel {
                     Text(
-                        if (step == CalStep.Quiet) "Shh… stay quiet" else "Now make some noise! AAAAH!",
+                        if (step == CalStep.Quiet) "Shh… stay quiet" else "Now moan loud! AAAAH!",
                         style = MaterialTheme.typography.headlineMedium,
                         color = if (step == CalStep.Quiet) PondLight else Sun,
                     )

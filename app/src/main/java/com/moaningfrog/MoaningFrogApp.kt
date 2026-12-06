@@ -44,6 +44,16 @@ class AppContainer(app: Application) {
         }
     }
 
+    /** A group joined before names were shown has no saved name: fetch it once. */
+    fun refreshGroupName() {
+        val online = online ?: return
+        appScope.launch {
+            val p = profile.current()
+            if (!p.hasGroup || p.groupName.isNotBlank()) return@launch
+            online.groups.fetchName(p.groupCode)?.let { profile.setGroupNameFor(p.groupCode, it) }
+        }
+    }
+
     suspend fun submitRun(score: Int, level: Int): SubmitResult? {
         val online = online ?: return null
         val p = profile.current()
@@ -68,6 +78,11 @@ class MoaningFrogApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         // Sign in quietly in the background so the leaderboard is ready when needed.
-        container.online?.let { online -> container.appScope.launch { online.auth.ensureSignedIn() } }
+        container.online?.let { online ->
+            container.appScope.launch {
+                online.auth.ensureSignedIn()
+                container.refreshGroupName()
+            }
+        }
     }
 }

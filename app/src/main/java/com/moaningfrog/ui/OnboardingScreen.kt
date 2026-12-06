@@ -27,7 +27,7 @@ fun OnboardingScreen(container: AppContainer, profile: Profile, onFinished: () -
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(profile.nickname) }
     var step by remember { mutableStateOf(if (profile.hasNickname) 1 else 0) }
-    var createdCode by remember { mutableStateOf<String?>(null) }
+    var created by remember { mutableStateOf<Pair<String, String>?>(null) } // code, name
     val online = container.online
 
     ScreenScaffold(title = "Welcome to Moaning Frog", onBack = null) {
@@ -51,23 +51,24 @@ fun OnboardingScreen(container: AppContainer, profile: Profile, onFinished: () -
                     }
                 })
             }
-            createdCode != null -> {
-                val code = createdCode!!
+            created != null -> {
+                val (code, groupName) = created!!
                 Panel {
-                    Text("Your group code", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text(groupName, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Text("Group code", style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Text(code, style = MaterialTheme.typography.displayMedium, color = Sun)
                     Text("Send it to your friends so they can join.", color = Color.White)
                 }
-                ShareCodeButton(code)
+                ShareCodeButton(code, groupName)
                 BigButton("Let's swim!", onFinished)
             }
             online != null -> {
-                GroupPicker(online, nickname = ProfileRepository.cleanNickname(name)) { code, created ->
+                GroupPicker(online) { code, groupName, isNew ->
                     scope.launch {
-                        container.profile.setGroupCode(code)
+                        container.profile.setGroup(code, groupName)
                         container.syncLocalBest()
                         // A new group: show its code so it can be shared. A joined group: go play.
-                        if (created) createdCode = code else onFinished()
+                        if (isNew) created = code to groupName else onFinished()
                     }
                 }
                 TextButton(onClick = onFinished, modifier = Modifier.fillMaxWidth()) {

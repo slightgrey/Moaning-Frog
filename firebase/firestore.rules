@@ -38,7 +38,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && code.matches('^[A-HJ-NP-Z2-9]{6}$')
         && request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
-        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;

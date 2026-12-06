@@ -79,7 +79,7 @@ fun MenuScreen(
                 Text(
                     when {
                         !onlineAvailable -> "Online leaderboard not set up yet"
-                        profile.hasGroup -> "Group: ${profile.groupCode}"
+                        profile.hasGroup -> "Group: ${profile.groupLabel}"
                         else -> "No group yet – join one in Settings"
                     },
                     color = PondLight,

@@ -53,7 +53,9 @@ fun LeaderboardScreen(online: Online?, profile: Profile, settings: Settings, onB
         }
         var tab by rememberSaveable { mutableIntStateOf(if (profile.hasGroup) 0 else 1) }
         PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Color.White) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(if (profile.hasGroup) "Group ${profile.groupCode}" else "Group") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = {
+                Text(if (profile.hasGroup) profile.groupLabel else "Group", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Global") })
         }
         if (tab == 0 && !profile.hasGroup) {

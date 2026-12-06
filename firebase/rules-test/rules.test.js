@@ -110,11 +110,20 @@ describe("groups", () => {
   });
 
   test("codes with look-alike characters are rejected", async () => {
-    await assertFails(setDoc(doc(alice(), "groups/ABCO12"), { name: "x", createdBy: "alice", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(alice(), "groups/ABCO12"), { name: "Crew", createdBy: "alice", createdAt: serverTimestamp() }));
+  });
+
+  test("a group needs a name of 2 to 40 characters", async () => {
+    const make = (name) => setDoc(doc(alice(), "groups/ABC234"), { name, createdBy: "alice", createdAt: serverTimestamp() });
+    await assertFails(make(""));
+    await assertFails(make("x"));
+    await assertFails(make("x".repeat(41)));
+    await assertFails(make(42));
+    await assertSucceeds(make("Friday Karaoke Crew"));
   });
 
   test("a group can't be created on behalf of someone else", async () => {
-    await assertFails(setDoc(doc(alice(), "groups/ABC234"), { name: "x", createdBy: "bob", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(alice(), "groups/ABC234"), { name: "Crew", createdBy: "bob", createdAt: serverTimestamp() }));
   });
 
   test("an existing group can't be overwritten or deleted", async () => {

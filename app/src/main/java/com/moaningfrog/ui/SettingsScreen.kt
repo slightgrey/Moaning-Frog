@@ -78,15 +78,16 @@ fun SettingsScreen(
                 if (profile.hasGroup && !picking) {
                     Panel {
                         Text("Group", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                        Text(profile.groupCode, style = MaterialTheme.typography.headlineMedium, color = Sun)
-                        ShareCodeButton(profile.groupCode)
+                        Text(profile.groupLabel, style = MaterialTheme.typography.headlineMedium, color = Sun)
+                        if (profile.groupName.isNotBlank()) Text("Code: ${profile.groupCode}", color = Color.White)
+                        ShareCodeButton(profile.groupCode, profile.groupName)
                         SoftButton("Change group", onClick = { picking = true })
-                        SoftButton("Leave group", onClick = { scope.launch { container.profile.setGroupCode("") } })
+                        SoftButton("Leave group", onClick = { scope.launch { container.profile.setGroup("") } })
                     }
                 } else {
-                    GroupPicker(online, profile.nickname) { code, _ ->
+                    GroupPicker(online) { code, groupName, _ ->
                         scope.launch {
-                            container.profile.setGroupCode(code)
+                            container.profile.setGroup(code, groupName)
                             container.syncLocalBest()
                             picking = false
                         }
