@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.moaningfrog.data.Profile
 import com.moaningfrog.data.Settings
 import com.moaningfrog.ui.CalibrationScreen
+import com.moaningfrog.ui.CreditsScreen
 import com.moaningfrog.ui.GameScreen
 import com.moaningfrog.ui.LeaderboardScreen
 import com.moaningfrog.ui.MenuScreen
@@ -56,7 +57,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Onboarding, Menu, Calibrate, Game, Leaderboard, Settings }
+private enum class Screen { Onboarding, Menu, Calibrate, Game, Leaderboard, Settings, Credits }
 
 private fun Context.micGranted() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -115,6 +116,7 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             onPlay = ::play,
             onLeaderboard = { screen = Screen.Leaderboard },
             onSettings = { screen = Screen.Settings },
+            onCredits = { screen = Screen.Credits },
         )
         Screen.Calibrate -> CalibrationScreen(
             repo = container.settings,
@@ -131,6 +133,7 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             onLeaderboard = { screen = Screen.Leaderboard },
         )
         Screen.Leaderboard -> LeaderboardScreen(container.online, profile, settings, onBack = { screen = Screen.Menu })
+        Screen.Credits -> CreditsScreen(onBack = { screen = Screen.Menu })
         Screen.Settings -> SettingsScreen(
             container = container,
             settings = settings,

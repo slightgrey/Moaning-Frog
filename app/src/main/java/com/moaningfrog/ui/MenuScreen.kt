@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ fun MenuScreen(
     onPlay: () -> Unit,
     onLeaderboard: () -> Unit,
     onSettings: () -> Unit,
+    onCredits: () -> Unit,
 ) {
     var clock by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
@@ -81,6 +83,7 @@ fun MenuScreen(
             BigButton("Play", onPlay)
             SoftButton("Leaderboard", onLeaderboard)
             SoftButton("Settings", onSettings)
+            TextButton(onClick = onCredits) { Text("Credits", color = Color.White) }
         }
     }
 }
