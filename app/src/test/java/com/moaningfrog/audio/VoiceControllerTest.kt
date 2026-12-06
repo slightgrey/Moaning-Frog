@@ -87,6 +87,50 @@ class VoiceControllerTest {
         assertEquals(1, out.count { it.kick != null })
     }
 
+    /**
+     * Mic readings recorded on a real phone while the level-up chime played through its own
+     * speaker, in a room with a quiet ~120 Hz hum: (ms, loudness, voiced). The hum is still in the
+     * pitch window for the chime's first loud reading (499 ms), then the chime itself is unvoiced.
+     */
+    private val recordedChime = listOf(
+        Triple(417L, 0.16f, true), Triple(427L, 0.16f, true), Triple(440L, 0.15f, false),
+        Triple(450L, 0.18f, true), Triple(460L, 0.18f, true), Triple(474L, 0.19f, true),
+        Triple(484L, 0.19f, true), Triple(499L, 0.37f, true), Triple(509L, 0.37f, true),
+        Triple(524L, 0.73f, false), Triple(535L, 0.80f, false), Triple(549L, 0.80f, false),
+        Triple(560L, 0.80f, false), Triple(574L, 0.77f, false), Triple(601L, 0.76f, false),
+        Triple(639L, 0.85f, false), Triple(650L, 0.90f, false), Triple(685L, 0.89f, false),
+        Triple(732L, 0.73f, false), Triple(781L, 0.51f, false), Triple(801L, 0.37f, false),
+        Triple(840L, 0.18f, false),
+    )
+
+    private fun replay(vc: VoiceController, readings: List<Triple<Long, Float, Boolean>>) =
+        readings.map { (ms, level, voiced) -> vc.update(level, 10_000L + ms, voiced = voiced) }
+
+    @Test
+    fun levelUpChimeOverRoomHumDoesNotKick() {
+        val vc = VoiceController(threshold = 0.31f).apply { voiceConfirmMs = VoiceController.VOICE_CONFIRM_MS }
+        assertTrue(replay(vc, recordedChime).all { it.kick == null })
+    }
+
+    @Test
+    fun withoutConfirmationTheChimeWouldKick() {
+        // Documents the bug: one stray voiced reading at the chime's onset used to be enough.
+        val vc = VoiceController(threshold = 0.31f)
+        assertTrue(replay(vc, recordedChime).any { it.kick != null })
+    }
+
+    @Test
+    fun realVoiceKicksOnceConfirmed() {
+        val vc = VoiceController(threshold = 0.31f).apply { voiceConfirmMs = VoiceController.VOICE_CONFIRM_MS }
+        // Quiet hum, then an "ah" that stays loud and voiced; readings every 10 ms.
+        val readings = listOf(Triple(0L, 0.1f, true), Triple(10L, 0.1f, true)) +
+            (2..8).map { Triple(it * 10L, 0.7f, true) }
+        val out = replay(vc, readings)
+        assertEquals(1, out.count { it.kick != null })
+        // First loud reading at 20 ms; the kick comes 30 ms later.
+        assertNotNull(out[5].kick)
+    }
+
     @Test
     fun loudNoiseThatIsNotAVoiceDoesNothing() {
         val vc = VoiceController(threshold = 0.35f)

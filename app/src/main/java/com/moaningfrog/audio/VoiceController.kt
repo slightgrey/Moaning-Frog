@@ -39,9 +39,19 @@ class VoiceController(
     val refractoryMs: Long = 160L,
     val muteBoost: Float = 0.30f,
 ) {
+    /**
+     * A kick needs the sound to be loud *and* voiced for this long without a break. One stray
+     * "voiced" reading isn't enough: on a phone, a steady background hum (a fan, mains hum) can
+     * still be in the pitch window for the first instant of a loud non-voice sound such as the
+     * level-up chime. 0 = react to the first voiced reading (for loudness-only mode and tests).
+     */
+    var voiceConfirmMs: Long = 0L
+
     private var armed = true
     private var lastKickMs = Long.MIN_VALUE / 2
     private var lastVoicedMs = Long.MIN_VALUE / 2
+    /** When the current unbroken stretch of loud, voiced sound began, or -1. */
+    private var loudVoiceSinceMs = -1L
     /** Highest level since the last kick (while disarmed). */
     private var peak = 0f
     /** Lowest level since re-arming (while armed). */
@@ -51,6 +61,7 @@ class VoiceController(
         armed = true
         lastKickMs = Long.MIN_VALUE / 2
         lastVoicedMs = Long.MIN_VALUE / 2
+        loudVoiceSinceMs = -1L
         peak = 0f
         valley = 0f
     }
@@ -60,10 +71,18 @@ class VoiceController(
      * currently hears a voice. Pass true to react to any loud sound.
      */
     fun update(level: Float, nowMs: Long, muteUntilMs: Long = 0L, voiced: Boolean = true): SwimInput {
-        if (voiced) lastVoicedMs = nowMs
-        val voiceHeard = nowMs - lastVoicedMs <= VOICE_HANGOVER_MS
         val t = threshold.coerceIn(0.05f, 0.95f)
         val release = t - hysteresis
+        // Only voice heard while the sound is loud counts. A quiet room hum is pitched too, and
+        // must not vouch for a loud sound that follows it.
+        if (voiced && level >= release) lastVoicedMs = nowMs
+        val voiceHeard = nowMs - lastVoicedMs <= VOICE_HANGOVER_MS
+        if (voiced && level >= t) {
+            if (loudVoiceSinceMs < 0) loudVoiceSinceMs = nowMs
+        } else {
+            loudVoiceSinceMs = -1L
+        }
+        val voiceConfirmed = loudVoiceSinceMs >= 0 && nowMs - loudVoiceSinceMs >= voiceConfirmMs
 
         if (armed) {
             valley = minOf(valley, level)
@@ -87,7 +106,7 @@ class VoiceController(
         if (!voiceHeard) return SwimInput.None
 
         var kick: Float? = null
-        if (armed && level - valley >= ONSET_RISE && nowMs - lastKickMs >= refractoryMs) {
+        if (armed && voiceConfirmed && level - valley >= ONSET_RISE && nowMs - lastKickMs >= refractoryMs) {
             val over = ((level - t) / (1f - t)).coerceIn(0f, 1f)
             kick = 1f + 0.5f * over
             armed = false
@@ -100,6 +119,8 @@ class VoiceController(
     companion object {
         const val DEFAULT_THRESHOLD = 0.35f
         const val VOICE_HANGOVER_MS = 120L
+        /** Voice-only mode: loud + voiced for this long (about two 20 ms mic readings) to kick. */
+        const val VOICE_CONFIRM_MS = 30L
         /** A dip this far below the peak re-arms the kick, without needing silence. */
         const val REARM_DROP = 0.15f
         /** Once re-armed, the level must rise this much above its lowest point to kick. */

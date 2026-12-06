@@ -33,6 +33,10 @@ class MicLevelMeter(private val context: Context) {
     /** Whether the latest audio sounds like a human voice (see [VoicingDetector]). */
     val voiced: StateFlow<Boolean> = _voiced.asStateFlow()
 
+    private val _pitchHz = MutableStateFlow(0f)
+    /** Pitch of the latest voiced audio in Hz, or 0. For diagnostics. */
+    val pitchHz: StateFlow<Float> = _pitchHz.asStateFlow()
+
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
@@ -84,6 +88,7 @@ class MicLevelMeter(private val context: Context) {
                     val alpha = if (db > smoothed) 0.6f else 0.25f
                     smoothed += (db - smoothed) * alpha
                     _voiced.value = voicing.process(buffer, n)
+                    _pitchHz.value = voicing.pitchHz
                     _db.value = smoothed
                 }
             } finally {

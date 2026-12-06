@@ -87,6 +87,7 @@ fun TutorialScreen(
 
     val voice = remember { VoiceController() }
     voice.threshold = VoiceController.thresholdForSensitivity(settings.sensitivity)
+    voice.voiceConfirmMs = if (settings.voiceOnly) VoiceController.VOICE_CONFIRM_MS else 0L
     val progress = remember { TutorialProgress() }
 
     var viewSize by remember { mutableStateOf(IntSize.Zero) }

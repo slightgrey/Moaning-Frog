@@ -30,6 +30,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.launch
 import com.moaningfrog.data.Profile
@@ -56,6 +57,9 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val container = (application as MoaningFrogApp).container
         setContent { MoaningFrogTheme { AppRoot(container) } }
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("sfx_probe", false)) {
+            com.moaningfrog.audio.SfxProbe.run(this, lifecycleScope)
+        }
     }
 }
 

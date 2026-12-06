@@ -130,6 +130,7 @@ private fun normalizedRaw(db: Float) = VoiceController.normalize(db, -70f, -10f)
 private fun TryItOut(db: Float, voiced: Boolean, settings: Settings, onDone: () -> Unit, onRedo: () -> Unit) {
     val voice = remember { VoiceController() }
     voice.threshold = VoiceController.thresholdForSensitivity(settings.sensitivity)
+    voice.voiceConfirmMs = if (settings.voiceOnly) VoiceController.VOICE_CONFIRM_MS else 0L
     val level = VoiceController.normalize(db, settings.noiseFloorDb, settings.loudDb)
     var kicks by remember { mutableIntStateOf(0) }
     LaunchedEffect(level, voiced) {
