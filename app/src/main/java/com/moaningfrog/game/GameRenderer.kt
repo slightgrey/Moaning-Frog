@@ -41,8 +41,6 @@ private val Dusk = Palette(
     sand = Color(0xFF8D7A9E),
 )
 
-private val TadpoleBody = Color(0xFF27313A)
-private val TadpoleBelly = Color(0xFF55636E)
 private val Mouth = Color(0xFFE85D75)
 private val ReedGreen = Color(0xFF3F8F45)
 private val ReedDark = Color(0xFF2C6B33)
@@ -56,7 +54,7 @@ private val KelpDark = Color(0xFF357A40)
 object GameRenderer {
 
     /** Draws a whole frame. [volume] is the normalized mic level (0..1), used for the mouth. */
-    fun DrawScope.drawPond(state: GameState, config: GameConfig, volume: Float) {
+    fun DrawScope.drawPond(state: GameState, config: GameConfig, volume: Float, skin: Skin = Skin.Default) {
         val s = size.height / config.worldHeight
         withTransform({ scale(s, s, pivot = Offset.Zero) }) {
             val w = state.worldWidth
@@ -80,14 +78,22 @@ object GameRenderer {
                 radius = config.tadpoleRadius,
                 volume = if (state.phase == Phase.Dead) 0f else volume,
                 dead = state.phase == Phase.Dead,
+                skin = skin,
+                clock = state.clock,
             )
         }
     }
 
     /** A tadpole alone, for menus. Draws in pixels at [center] with head radius [radius]. */
-    fun DrawScope.drawMenuTadpole(center: Offset, radius: Float, clock: Float, volume: Float = 0f) {
+    fun DrawScope.drawMenuTadpole(center: Offset, radius: Float, clock: Float, volume: Float = 0f, skin: Skin = Skin.Default) {
         val t = Tadpole(x = center.x, y = center.y, tilt = sin(clock * 2f) * 8f, tailPhase = clock * 7f, tailEnergy = 0.4f)
-        drawTadpole(t, radius, volume, dead = false)
+        drawTadpole(t, radius, volume, dead = false, skin = skin, clock = clock)
+    }
+
+    /** A rainbow hue that drifts with time; [offset] in degrees shifts it along the body. */
+    private fun rainbow(clock: Float, offset: Float = 0f): Color {
+        val hue = ((clock * 80f + offset) % 360f + 360f) % 360f
+        return Color.hsv(hue, 0.7f, 0.95f)
     }
 
     private fun blend(a: Palette, b: Palette, t: Float) = Palette(
@@ -246,8 +252,12 @@ object GameRenderer {
         drawCircle(Color.White.copy(alpha = 0.7f), radius = b.radius * 0.28f, center = Offset(cx - b.radius * 0.35f, b.y - b.radius * 0.35f))
     }
 
-    private fun DrawScope.drawTadpole(tadpole: Tadpole, radius: Float, volume: Float, dead: Boolean) {
+    private fun DrawScope.drawTadpole(tadpole: Tadpole, radius: Float, volume: Float, dead: Boolean, skin: Skin, clock: Float) {
         val r = radius
+        val isRainbow = skin.pattern == SkinPattern.Rainbow
+        val body = if (isRainbow) rainbow(clock) else Color(skin.body)
+        val belly = Color(skin.belly)
+        val accent = Color(skin.accent)
         translate(tadpole.x, tadpole.y) {
             rotate(tadpole.tilt, pivot = Offset.Zero) {
                 // Tail: a tapered ribbon driven by a sine wave.
@@ -270,18 +280,37 @@ object GameRenderer {
                     for (p in bottom.asReversed()) lineTo(p.x, p.y + 5f * (p.x / -length))
                     close()
                 }
-                drawPath(fin, TadpoleBody.copy(alpha = 0.35f))
+                drawPath(fin, body.copy(alpha = body.alpha * 0.35f))
                 val tail = Path().apply {
                     moveTo(top[0].x, top[0].y)
                     for (p in top) lineTo(p.x, p.y)
                     for (p in bottom.asReversed()) lineTo(p.x, p.y)
                     close()
                 }
-                drawPath(tail, TadpoleBody)
+                if (isRainbow) {
+                    // The colors run down the tail and drift with time.
+                    val colors = List(7) { rainbow(clock, offset = it * 50f) }
+                    drawPath(tail, Brush.horizontalGradient(colors, startX = -r * 0.5f, endX = -r * 0.5f - length))
+                } else {
+                    drawPath(tail, body)
+                }
 
                 // Head.
-                drawOval(TadpoleBody, topLeft = Offset(-r * 1.15f, -r), size = Size(r * 2.3f, r * 2f))
-                drawOval(TadpoleBelly, topLeft = Offset(-r * 0.7f, r * 0.15f), size = Size(r * 1.5f, r * 0.7f))
+                drawOval(body, topLeft = Offset(-r * 1.15f, -r), size = Size(r * 2.3f, r * 2f))
+                drawOval(belly, topLeft = Offset(-r * 0.7f, r * 0.15f), size = Size(r * 1.5f, r * 0.7f))
+                when (skin.pattern) {
+                    SkinPattern.Spots -> {
+                        drawCircle(accent, radius = r * 0.3f, center = Offset(-r * 0.45f, -r * 0.45f))
+                        drawCircle(accent, radius = r * 0.17f, center = Offset(r * 0.08f, -r * 0.74f))
+                        drawCircle(accent, radius = r * 0.2f, center = Offset(-r * 0.85f, r * 0.05f))
+                    }
+                    SkinPattern.Shine -> drawOval(
+                        accent.copy(alpha = 0.6f),
+                        topLeft = Offset(-r * 0.65f, -r * 0.85f),
+                        size = Size(r * 0.9f, r * 0.32f),
+                    )
+                    SkinPattern.Plain, SkinPattern.Rainbow -> Unit
+                }
                 drawCircle(Mouth.copy(alpha = 0.3f), radius = r * 0.2f, center = Offset(r * 0.55f, r * 0.3f))
 
                 // Eye.

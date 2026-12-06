@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,8 @@ data class Settings(
     val sfxOn: Boolean = true,
     /** The practice tutorial was finished or skipped; it shows before the first real game. */
     val tutorialDone: Boolean = false,
+    /** The chosen tadpole look ([com.moaningfrog.game.Skin] id). */
+    val skinId: String = "classic",
     /** Tap to kick, for debugging and quiet places. */
     val tapMode: Boolean = false,
     /** Debug builds only: start runs at this level. */
@@ -40,6 +43,7 @@ class SettingsRepository(private val context: Context) {
         val voiceOnly = booleanPreferencesKey("voice_only")
         val tapMode = booleanPreferencesKey("tap_mode")
         val tutorialDone = booleanPreferencesKey("tutorial_done")
+        val skinId = stringPreferencesKey("skin_id")
         val debugStartLevel = intPreferencesKey("debug_start_level")
     }
 
@@ -56,6 +60,7 @@ class SettingsRepository(private val context: Context) {
             voiceOnly = p[Keys.voiceOnly] ?: d.voiceOnly,
             tapMode = p[Keys.tapMode] ?: d.tapMode,
             tutorialDone = p[Keys.tutorialDone] ?: d.tutorialDone,
+            skinId = p[Keys.skinId] ?: d.skinId,
             debugStartLevel = p[Keys.debugStartLevel] ?: d.debugStartLevel,
         )
     }
@@ -88,6 +93,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setVoiceOnly(value: Boolean) = context.prefs.edit { it[Keys.voiceOnly] = value }
     suspend fun setTapMode(value: Boolean) = context.prefs.edit { it[Keys.tapMode] = value }
     suspend fun setTutorialDone(value: Boolean) = context.prefs.edit { it[Keys.tutorialDone] = value }
+    suspend fun setSkin(id: String) = context.prefs.edit { it[Keys.skinId] = id }
     suspend fun setDebugStartLevel(value: Int) = context.prefs.edit { it[Keys.debugStartLevel] = value.coerceIn(1, 30) }
 
     suspend fun resetHighScore() = context.prefs.edit {

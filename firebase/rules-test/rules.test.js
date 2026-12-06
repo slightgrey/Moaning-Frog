@@ -72,6 +72,22 @@ describe("scores", () => {
     await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(3, { admin: true })));
   });
 
+  test("a score can carry the player's skin", async () => {
+    await assertSucceeds(setDoc(doc(alice(), `groups/${GROUP}/scores/alice`), score(12, { skin: "koi" })));
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(12, { skin: "rainbow" })));
+  });
+
+  test("changing only the skin (same best) is accepted", async () => {
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(12, { skin: "classic" })));
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(12, { skin: "leaf" })));
+  });
+
+  test("a bad skin value is rejected", async () => {
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(3, { skin: 7 })));
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(3, { skin: "" })));
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(3, { skin: "x".repeat(17) })));
+  });
+
   test("scores can't be posted to a group that doesn't exist", async () => {
     await assertFails(setDoc(doc(alice(), "groups/ZZZZZZ/scores/alice"), score(3)));
   });

@@ -32,7 +32,10 @@ import com.moaningfrog.ui.components.BigButton
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.PondBackground
 import com.moaningfrog.ui.components.SoftButton
+import com.moaningfrog.ui.components.SkinPicker
 import com.moaningfrog.ui.components.SwimPrompt
+import com.moaningfrog.ui.components.activeSkin
+import com.moaningfrog.game.Skin
 
 @Composable
 fun MenuScreen(
@@ -44,7 +47,9 @@ fun MenuScreen(
     onLeaderboard: () -> Unit,
     onSettings: () -> Unit,
     onCredits: () -> Unit,
+    onPickSkin: (Skin) -> Unit,
 ) {
+    val skin = settings.activeSkin()
     var clock by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         var last = 0L
@@ -59,12 +64,11 @@ fun MenuScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Spacer(Modifier.height(24.dp))
             Text("Moaning Frog", style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
             SwimPrompt(backdrop = false)
-            Canvas(Modifier.fillMaxWidth().height(170.dp)) {
-                val r = size.height * 0.16f
-                drawMenuTadpole(Offset(size.width * 0.58f, size.height * 0.5f + kotlin.math.sin(clock * 2f) * 10f), r, clock)
+            Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+                val r = size.height * 0.22f
+                drawMenuTadpole(Offset(size.width * 0.58f, size.height * 0.5f + kotlin.math.sin(clock * 2f) * 8f), r, clock, skin = skin)
             }
             Panel {
                 Text("Hi, ${profile.nickname.ifBlank { "swimmer" }}!", style = MaterialTheme.typography.titleLarge, color = Color.White)
@@ -80,6 +84,7 @@ fun MenuScreen(
                     },
                     color = PondLight,
                 )
+                SkinPicker(selected = skin, best = settings.highScore, clock = clock, onPick = onPickSkin)
             }
             Spacer(Modifier.weight(1f))
             BigButton("Play", onPlay)

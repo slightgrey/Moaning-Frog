@@ -58,6 +58,7 @@ import com.moaningfrog.game.TutorialStep
 import com.moaningfrog.ui.components.BigButton
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.SoftButton
+import com.moaningfrog.ui.components.activeSkin
 import com.moaningfrog.ui.components.VolumeMeter
 import com.moaningfrog.ui.components.rememberMicMeter
 import kotlinx.coroutines.isActive
@@ -154,7 +155,7 @@ fun TutorialScreen(
     ) {
         Canvas(Modifier.fillMaxSize()) {
             if (frame < 0L) return@Canvas // reading frame redraws every display frame
-            engine?.let { drawPond(it.state, config, volume) }
+            engine?.let { drawPond(it.state, config, volume, settings.activeSkin()) }
         }
 
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {

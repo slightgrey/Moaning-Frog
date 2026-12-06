@@ -3,7 +3,7 @@ rules_version = '2';
 // Moaning Frog leaderboard rules.
 //
 // groups/{code}               created once, then read-only
-// groups/{code}/scores/{uid}  one doc per player per group: their best run
+// groups/{code}/scores/{uid}  one doc per player per group: their best run (+ optional skin)
 // globalScores/{uid}          one doc per player: their best run
 //
 // Players sign in anonymously. Each player writes only their own score docs, and a
@@ -24,7 +24,8 @@ service cloud.firestore {
       return d.best is int && d.best >= 0 && d.best <= 10000
         && d.level is int && d.level >= 1 && d.level <= 1000
         && d.nickname is string && d.nickname.size() >= 2 && d.nickname.size() <= 16
-        && d.updatedAt == request.time;
+        && d.updatedAt == request.time
+        && (!('skin' in d) || (d.skin is string && d.skin.size() >= 1 && d.skin.size() <= 16));
     }
 
     // Same best is allowed so a renamed player can refresh their nickname.
@@ -46,10 +47,10 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create: if isOwner(uid)
           && exists(/databases/$(database)/documents/groups/$(code))
-          && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'skin'])
           && validScore(request.resource.data);
         allow update: if isOwner(uid)
-          && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'skin'])
           && validScore(request.resource.data)
           && notLower();
         allow delete: if false;
@@ -59,11 +60,11 @@ service cloud.firestore {
     match /globalScores/{uid} {
       allow read: if signedIn();
       allow create: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'groupCode'])
+        && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'groupCode', 'skin'])
         && validScore(request.resource.data)
         && request.resource.data.groupCode is string && request.resource.data.groupCode.size() <= 6;
       allow update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'groupCode'])
+        && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'groupCode', 'skin'])
         && validScore(request.resource.data)
         && request.resource.data.groupCode is string && request.resource.data.groupCode.size() <= 6
         && notLower();

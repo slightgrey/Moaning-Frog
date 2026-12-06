@@ -10,6 +10,7 @@ import com.moaningfrog.data.remote.AuthManager
 import com.moaningfrog.data.remote.GroupRepository
 import com.moaningfrog.data.remote.LeaderboardRepository
 import com.moaningfrog.data.remote.SubmitResult
+import com.moaningfrog.ui.components.activeSkin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ class AppContainer(app: Application) {
             val s = settings.current()
             val p = profile.current()
             if (s.highScore > 0 && p.hasNickname) {
-                online.leaderboard.submitBest(p.nickname, p.groupCode.ifBlank { null }, s.highScore, s.highScoreLevel)
+                online.leaderboard.submitBest(p.nickname, p.groupCode.ifBlank { null }, s.highScore, s.highScoreLevel, s.activeSkin().id)
             }
         }
     }
@@ -47,7 +48,7 @@ class AppContainer(app: Application) {
         val online = online ?: return null
         val p = profile.current()
         if (!p.hasNickname) return null
-        return online.leaderboard.submitBest(p.nickname, p.groupCode.ifBlank { null }, score, level)
+        return online.leaderboard.submitBest(p.nickname, p.groupCode.ifBlank { null }, score, level, settings.current().activeSkin().id)
     }
 
     private fun createOnline(app: Application): Online? {

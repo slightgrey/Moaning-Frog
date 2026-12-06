@@ -58,9 +58,12 @@ import com.moaningfrog.game.GameEngine
 import com.moaningfrog.game.GameEvent
 import com.moaningfrog.game.GameRenderer.drawPond
 import com.moaningfrog.game.Phase
+import com.moaningfrog.game.Skin
 import com.moaningfrog.ui.components.BigButton
 import com.moaningfrog.ui.components.Panel
+import com.moaningfrog.ui.components.SkinIcon
 import com.moaningfrog.ui.components.SoftButton
+import com.moaningfrog.ui.components.activeSkin
 import com.moaningfrog.ui.components.SwimPrompt
 import com.moaningfrog.ui.components.VolumeMeter
 import com.moaningfrog.ui.components.rememberMicMeter
@@ -73,6 +76,8 @@ private data class RunResult(
     val best: Int,
     val newBest: Boolean,
     val online: String?,
+    /** Skins this run's new best unlocked. */
+    val unlocked: List<Skin> = emptyList(),
 )
 
 @Composable
@@ -89,6 +94,7 @@ fun GameScreen(
     val useMic = micAllowed && !settings.tapMode
     val tapAllowed = settings.tapMode || !micAllowed
     val startLevel = if (BuildConfig.DEBUG) settings.debugStartLevel else 1
+    val skin = settings.activeSkin()
 
     val meter = rememberMicMeter(enabled = useMic)
     val sfx = remember { Sfx() }
@@ -130,7 +136,8 @@ fun GameScreen(
             val best = maxOf(previousBest, runScore)
             val debugRun = startLevel > 1
             val submit = newBest && !debugRun && container.online != null
-            result = RunResult(runScore, runLevel, best, newBest, if (submit) "Saving to leaderboard…" else null)
+            val unlocked = if (newBest) Skin.newlyUnlocked(previousBest, runScore) else emptyList()
+            result = RunResult(runScore, runLevel, best, newBest, if (submit) "Saving to leaderboard…" else null, unlocked)
             if (submit) {
                 val text = when (val r = container.submitRun(runScore, runLevel)) {
                     is SubmitResult.Synced -> buildString {
@@ -213,7 +220,7 @@ fun GameScreen(
     ) {
         Canvas(Modifier.fillMaxSize()) {
             if (frame < 0L) return@Canvas // reading frame redraws every display frame
-            engine?.let { drawPond(it.state, config, volume) }
+            engine?.let { drawPond(it.state, config, volume, skin) }
         }
 
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -294,6 +301,15 @@ private fun GameOverPanel(
         }
         if (result.newBest) {
             Text("New personal best!", color = Sun, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+        for (skin in result.unlocked) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                SkinIcon(skin, 44.dp)
+                Text("New skin: ${skin.displayName}!", color = Lily, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        if (result.unlocked.isNotEmpty()) {
+            Text("Pick it on the menu.", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
         result.online?.let {
             Text(it, color = PondLight, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

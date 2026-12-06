@@ -133,6 +133,12 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             onLeaderboard = { screen = Screen.Leaderboard },
             onSettings = { screen = Screen.Settings },
             onCredits = { screen = Screen.Credits },
+            onPickSkin = { skin ->
+                container.appScope.launch {
+                    container.settings.setSkin(skin.id)
+                    container.syncLocalBest() // show the new look on the leaderboard
+                }
+            },
         )
         Screen.Calibrate -> CalibrationScreen(
             repo = container.settings,

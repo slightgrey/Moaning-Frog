@@ -37,6 +37,8 @@ import com.moaningfrog.data.remote.Board
 import com.moaningfrog.data.remote.LeaderboardEntry
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.ScreenScaffold
+import com.moaningfrog.ui.components.SkinIcon
+import com.moaningfrog.game.Skin
 
 @Composable
 fun LeaderboardScreen(online: Online?, profile: Profile, settings: Settings, onBack: () -> Unit) {
@@ -96,7 +98,8 @@ private fun EntryRow(entry: LeaderboardEntry, isMe: Boolean, showGroup: Boolean)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val medal = when (entry.rank) { 1 -> Sun; 2 -> Color(0xFFD8DEE4); 3 -> Color(0xFFE0A46B); else -> Color.White }
-        Text(if (entry.rank > 0) "#${entry.rank}" else "–", color = medal, fontWeight = FontWeight.Black, modifier = Modifier.width(52.dp))
+        Text(if (entry.rank > 0) "#${entry.rank}" else "–", color = medal, fontWeight = FontWeight.Black, modifier = Modifier.width(48.dp))
+        SkinIcon(Skin.byId(entry.skin), 40.dp, Modifier.padding(end = 8.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.nickname + if (isMe) " (you)" else "", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = "Level ${entry.level}" + if (showGroup && !entry.groupCode.isNullOrBlank()) " · ${entry.groupCode}" else ""

@@ -21,6 +21,8 @@ data class LeaderboardEntry(
     val best: Int,
     val level: Int,
     val groupCode: String? = null,
+    /** The player's tadpole look ([com.moaningfrog.game.Skin] id); null on older scores. */
+    val skin: String? = null,
 )
 
 /** null = loading; otherwise the top entries plus my own entry (which may be outside the top). */
@@ -46,7 +48,7 @@ class LeaderboardRepository(private val db: FirebaseFirestore, private val auth:
      * one doc per player holding their best; a doc is only written when the new score beats it
      * (or matches it, to refresh a changed nickname). Never blocks the game on the network.
      */
-    suspend fun submitBest(nickname: String, groupCode: String?, best: Int, level: Int): SubmitResult {
+    suspend fun submitBest(nickname: String, groupCode: String?, best: Int, level: Int, skin: String): SubmitResult {
         val uid = auth.ensureSignedIn() ?: return SubmitResult.NotSignedIn
         val targets = buildList {
             if (!groupCode.isNullOrBlank()) add(groupScores(groupCode).document(uid) to false)
@@ -60,6 +62,7 @@ class LeaderboardRepository(private val db: FirebaseFirestore, private val auth:
                 "best" to best,
                 "level" to level,
                 "updatedAt" to FieldValue.serverTimestamp(),
+                "skin" to skin,
             )
             if (isGlobal) data["groupCode"] = groupCode ?: ""
             ref.set(data)
@@ -122,6 +125,7 @@ class LeaderboardRepository(private val db: FirebaseFirestore, private val auth:
                         best = d.getLong("best")?.toInt() ?: 0,
                         level = d.getLong("level")?.toInt() ?: 1,
                         groupCode = d.getString("groupCode"),
+                        skin = d.getString("skin"),
                     )
                 }
                 gotTop = true
@@ -136,6 +140,7 @@ class LeaderboardRepository(private val db: FirebaseFirestore, private val auth:
                     best = d.getLong("best")?.toInt() ?: 0,
                     level = d.getLong("level")?.toInt() ?: 1,
                     groupCode = d.getString("groupCode"),
+                    skin = d.getString("skin"),
                 )
             } else null
             emit()
