@@ -1,4 +1,4 @@
-# Team Lamian
+# Moaning Frog
 
 A voice-controlled Android game. Your tadpole swims through a pond, and **your voice is the controller**:
 
@@ -24,7 +24,7 @@ Without Firebase set up, the game still works fully offline: you get local best 
 
 ## Turn on the group leaderboard (Firebase, one-time setup)
 
-1. In the [Firebase console](https://console.firebase.google.com/), create a project, then **add an Android app** with the package name `com.teamlamian`.
+1. In the [Firebase console](https://console.firebase.google.com/), create a project, then **add an Android app** with the package name `com.moaningfrog`.
 2. Download `google-services.json` and put it at `app/google-services.json`. The file is git-ignored. The build picks it up automatically.
 3. Go to **Build → Authentication → Sign-in method** and enable **Anonymous**.
 4. Go to **Build → Firestore Database** and create a database in **production mode**.
@@ -41,7 +41,7 @@ The free Spark plan is more than enough for a group.
 
 ### How groups work
 
-- On first launch, each player picks a **nickname**. They then either **create a group**, which gets a 6-character code such as `LAMN42` that they share with the button, or **join** one with a code.
+- On first launch, each player picks a **nickname**. They then either **create a group**, which gets a 6-character code such as `RBBT42` that they share with the button, or **join** one with a code.
 - The leaderboard has **Group** and **Global** tabs. Both update live while people play.
 - A score is uploaded only when it beats your own best. When a phone is offline, the score is saved and syncs later.
 
@@ -60,10 +60,10 @@ npm test
 
 | Path | What it is |
 |---|---|
-| `app/src/main/java/com/teamlamian/game/` | The pure game simulation (`GameEngine`, `DifficultyCurve`) and the renderer, which draws everything in code |
-| `app/src/main/java/com/teamlamian/audio/` | The mic level meter, voice → kick logic (`VoiceController`) and synthesized sound effects |
-| `app/src/main/java/com/teamlamian/data/` | Local settings and profile (DataStore), plus Firebase groups and leaderboard |
-| `app/src/main/java/com/teamlamian/ui/` | Compose screens: onboarding, menu, calibration, game, leaderboard and settings |
+| `app/src/main/java/com/moaningfrog/game/` | The pure game simulation (`GameEngine`, `DifficultyCurve`) and the renderer, which draws everything in code |
+| `app/src/main/java/com/moaningfrog/audio/` | The mic level meter, voice → kick logic (`VoiceController`) and synthesized sound effects |
+| `app/src/main/java/com/moaningfrog/data/` | Local settings and profile (DataStore), plus Firebase groups and leaderboard |
+| `app/src/main/java/com/moaningfrog/ui/` | Compose screens: onboarding, menu, calibration, game, leaderboard and settings |
 | `firebase/` | Firestore rules, indexes and the rules tests |
 
 ## Tuning

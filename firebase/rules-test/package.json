@@ -1,9 +1,9 @@
 {
-  "name": "team-lamian-rules-test",
+  "name": "moaning-frog-rules-test",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore --project demo-team-lamian --config ../firebase.json \"node --test rules.test.js\""
+    "test": "firebase emulators:exec --only firestore --project demo-moaning-frog --config ../firebase.json \"node --test rules.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

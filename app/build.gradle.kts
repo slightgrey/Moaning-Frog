@@ -11,11 +11,11 @@ if (hasFirebaseConfig) {
 }
 
 android {
-    namespace = "com.teamlamian"
+    namespace = "com.moaningfrog"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.teamlamian"
+        applicationId = "com.moaningfrog"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Team Lamian leaderboard rules.
+// Moaning Frog leaderboard rules.
 //
 // groups/{code}               created once, then read-only
 // groups/{code}/scores/{uid}  one doc per player per group: their best run

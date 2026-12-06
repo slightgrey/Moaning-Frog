@@ -6,14 +6,14 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebas
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 
 let env;
-const GROUP = "LAMN42";
+const GROUP = "RBBT42";
 
 const score = (best, extra = {}) => ({ nickname: "Alice", best, level: 1, updatedAt: serverTimestamp(), ...extra });
 const globalScore = (best, extra = {}) => score(best, { groupCode: GROUP, ...extra });
 
 before(async () => {
   env = await initializeTestEnvironment({
-    projectId: "demo-team-lamian",
+    projectId: "demo-moaning-frog",
     firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8") },
   });
 });
