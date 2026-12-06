@@ -128,12 +128,20 @@ fun SettingsScreen(
 
             // --- Toggles
             Panel {
-                ToggleRow("Only my voice makes kicks", settings.voiceOnly) { v -> scope.launch { container.settings.setVoiceOnly(v) } }
+                ToggleRow("Moan only", settings.moanOnly) { v -> scope.launch { container.settings.setMoanOnly(v) } }
                 Text(
-                    "Claps, knocks and other noises are ignored. Turn this off if your voice doesn't register.",
+                    "Only ahh… and mmm… kick – talking and laughing mostly don't. Leave a tiny pause between moans.",
                     color = PondLight,
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (!settings.moanOnly) {
+                    ToggleRow("Only my voice makes kicks", settings.voiceOnly) { v -> scope.launch { container.settings.setVoiceOnly(v) } }
+                    Text(
+                        "Claps, knocks and other noises are ignored. Turn this off if your voice doesn't register.",
+                        color = PondLight,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 ToggleRow("Sound effects", settings.sfxOn) { v -> scope.launch { container.settings.setSfxOn(v) } }
                 ToggleRow("Tap to swim (no voice)", settings.tapMode) { v -> scope.launch { container.settings.setTapMode(v) } }
             }

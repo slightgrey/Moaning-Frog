@@ -30,7 +30,8 @@ object SfxProbe {
             // shows whether a game sound would have kicked.
             val s = SettingsRepository(context.applicationContext).current()
             val voice = VoiceController(VoiceController.thresholdForSensitivity(s.sensitivity)).apply {
-                voiceConfirmMs = if (s.voiceOnly) VoiceController.VOICE_CONFIRM_MS else 0L
+                voiceConfirmMs = if (s.voiceRequired) VoiceController.VOICE_CONFIRM_MS else 0L
+                moanOnly = s.moanOnly
             }
             meter.start(scope)
             delay(1500) // let the meter settle
@@ -55,7 +56,8 @@ object SfxProbe {
         while ((System.nanoTime() - start) / 1_000_000 < ms) {
             val t = (System.nanoTime() - start) / 1_000_000
             val level = VoiceController.normalize(meter.db.value, floorDb, loudDb)
-            val kick = voice.update(level, SystemClock.uptimeMillis(), voiced = meter.voiced.value).kick
+            val raw = VoiceController.normalize(meter.rawDb.value, floorDb, loudDb)
+            val kick = voice.update(level, SystemClock.uptimeMillis(), voiced = meter.voiced.value, rawLevel = raw).kick
             Log.i(
                 TAG,
                 "%s t=%d db=%.1f level=%.2f voiced=%b pitch=%.0f%s".format(

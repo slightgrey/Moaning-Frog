@@ -48,6 +48,7 @@ fun CalibrationScreen(
     val meter = rememberMicMeter(enabled = true)
     val db by meter.db.collectAsState()
     val voiced by meter.voiced.collectAsState()
+    val rawDb by meter.rawDb.collectAsState()
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf(if (settings.calibrated) CalStep.Done else CalStep.Intro) }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -118,7 +119,7 @@ fun CalibrationScreen(
                 }
                 BigButton("Try again", ::run)
             }
-            CalStep.Done -> TryItOut(db, voiced, settings, onDone, onRedo = ::run)
+            CalStep.Done -> TryItOut(db, rawDb, voiced, settings, onDone, onRedo = ::run)
         }
     }
 }
@@ -127,14 +128,16 @@ fun CalibrationScreen(
 private fun normalizedRaw(db: Float) = VoiceController.normalize(db, -70f, -10f)
 
 @Composable
-private fun TryItOut(db: Float, voiced: Boolean, settings: Settings, onDone: () -> Unit, onRedo: () -> Unit) {
+private fun TryItOut(db: Float, rawDb: Float, voiced: Boolean, settings: Settings, onDone: () -> Unit, onRedo: () -> Unit) {
     val voice = remember { VoiceController() }
     voice.threshold = VoiceController.thresholdForSensitivity(settings.sensitivity)
-    voice.voiceConfirmMs = if (settings.voiceOnly) VoiceController.VOICE_CONFIRM_MS else 0L
+    voice.voiceConfirmMs = if (settings.voiceRequired) VoiceController.VOICE_CONFIRM_MS else 0L
+    voice.moanOnly = settings.moanOnly
     val level = VoiceController.normalize(db, settings.noiseFloorDb, settings.loudDb)
     var kicks by remember { mutableIntStateOf(0) }
-    LaunchedEffect(level, voiced) {
-        if (voice.update(level, SystemClock.uptimeMillis(), voiced = voiced || !settings.voiceOnly).kick != null) kicks++
+    val raw = VoiceController.normalize(rawDb, settings.noiseFloorDb, settings.loudDb)
+    LaunchedEffect(level, raw, voiced) {
+        if (voice.update(level, SystemClock.uptimeMillis(), voiced = voiced || !settings.voiceRequired, rawLevel = raw).kick != null) kicks++
     }
     Panel {
         Text("All set!", style = MaterialTheme.typography.headlineMedium, color = Lily)

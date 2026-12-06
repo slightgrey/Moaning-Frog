@@ -21,6 +21,8 @@ data class Settings(
     val sensitivity: Float = 0.90f,
     /** Only a human voice kicks; claps, knocks and other noises are ignored. */
     val voiceOnly: Boolean = true,
+    /** Strict: only moans ("ahh", humming) kick, each after a short pause; talking and laughing mostly don't. */
+    val moanOnly: Boolean = true,
     val sfxOn: Boolean = true,
     /** The practice tutorial was finished or skipped; it shows before the first real game. */
     val tutorialDone: Boolean = false,
@@ -37,6 +39,9 @@ data class Settings(
 ) {
     /** This week's best, or 0 once the week is over. */
     fun weekBestFor(week: Long): Int = if (weekBestId == week) weekBest else 0
+
+    /** Moan-only implies voice-only. */
+    val voiceRequired: Boolean get() = moanOnly || voiceOnly
 }
 
 class SettingsRepository(private val context: Context) {
@@ -49,6 +54,7 @@ class SettingsRepository(private val context: Context) {
         val sensitivity = floatPreferencesKey("sensitivity")
         val sfxOn = booleanPreferencesKey("sfx_on")
         val voiceOnly = booleanPreferencesKey("voice_only")
+        val moanOnly = booleanPreferencesKey("moan_only")
         val tapMode = booleanPreferencesKey("tap_mode")
         val tutorialDone = booleanPreferencesKey("tutorial_done")
         val skinId = stringPreferencesKey("skin_id")
@@ -69,6 +75,7 @@ class SettingsRepository(private val context: Context) {
             sensitivity = p[Keys.sensitivity] ?: d.sensitivity,
             sfxOn = p[Keys.sfxOn] ?: d.sfxOn,
             voiceOnly = p[Keys.voiceOnly] ?: d.voiceOnly,
+            moanOnly = p[Keys.moanOnly] ?: d.moanOnly,
             tapMode = p[Keys.tapMode] ?: d.tapMode,
             tutorialDone = p[Keys.tutorialDone] ?: d.tutorialDone,
             skinId = p[Keys.skinId] ?: d.skinId,
@@ -120,6 +127,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSensitivity(value: Float) = context.prefs.edit { it[Keys.sensitivity] = value.coerceIn(0f, 1f) }
     suspend fun setSfxOn(value: Boolean) = context.prefs.edit { it[Keys.sfxOn] = value }
     suspend fun setVoiceOnly(value: Boolean) = context.prefs.edit { it[Keys.voiceOnly] = value }
+    suspend fun setMoanOnly(value: Boolean) = context.prefs.edit { it[Keys.moanOnly] = value }
     suspend fun setTapMode(value: Boolean) = context.prefs.edit { it[Keys.tapMode] = value }
     suspend fun setTutorialDone(value: Boolean) = context.prefs.edit { it[Keys.tutorialDone] = value }
     suspend fun setSkin(id: String) = context.prefs.edit { it[Keys.skinId] = id }

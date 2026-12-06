@@ -172,4 +172,43 @@ class VoiceControllerTest {
         assertEquals(0.25f, VoiceController.thresholdForSensitivity(1f), 0.0001f)
         assertTrue(VoiceController.thresholdForSensitivity(0.8f) < VoiceController.thresholdForSensitivity(0.2f))
     }
+
+    // --- Moan-only: each kick must follow a short silent pause.
+
+    private fun moan() = VoiceController(threshold = 0.35f).apply { moanOnly = true }
+
+    /** [frames] 20 ms mic readings; raw and smoothed level are the same here. */
+    private fun kicks(vc: VoiceController, frames: List<Float>): Int =
+        frames.mapIndexed { i, l -> vc.update(l, nowMs = 1000L + i * 20L, voiced = true, rawLevel = l) }.count { it.kick != null }
+
+    private fun repeat(level: Float, n: Int) = List(n) { level }
+
+    @Test
+    fun moanAfterAPauseKicks() {
+        assertEquals(1, kicks(moan(), repeat(0f, 10) + repeat(0.7f, 10)))
+    }
+
+    @Test
+    fun fastAhAhAhWithShortPausesKicksEveryTime() {
+        val ah = repeat(0.8f, 8) + repeat(0f, 8) // 160 ms "ah", 160 ms pause
+        assertEquals(4, kicks(moan(), repeat(0f, 10) + ah + ah + ah + ah))
+    }
+
+    @Test
+    fun syllablesWithoutAPauseDontKickInMoanMode() {
+        // A sentence: it starts after a pause (that first syllable may kick), then runs on with
+        // dips between syllables but no silence.
+        val talk = repeat(0f, 10) + repeat(0.7f, 30) + repeat(0.4f, 3) + repeat(0.7f, 10) + repeat(0.35f, 3) + repeat(0.7f, 10)
+        assertEquals(1, kicks(moan(), talk))
+        // Without moan-only, each syllable kicks.
+        assertEquals(3, kicks(VoiceController(threshold = 0.35f), talk))
+    }
+
+    @Test
+    fun aTooShortPauseDoesntCount() {
+        val shortGap = repeat(0f, 10) + repeat(0.7f, 30) + repeat(0f, 4) + repeat(0.7f, 10)
+        assertEquals(1, kicks(moan(), shortGap))
+        val longGap = repeat(0f, 10) + repeat(0.7f, 30) + repeat(0f, 8) + repeat(0.7f, 10)
+        assertEquals(2, kicks(moan(), longGap))
+    }
 }

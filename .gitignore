@@ -17,3 +17,6 @@ firebase/**/*-debug.log
 keystore.properties
 *.jks
 *.keystore
+
+# Voice lab recordings (private; analysis tests skip without them)
+app/src/test/resources/voicelab/

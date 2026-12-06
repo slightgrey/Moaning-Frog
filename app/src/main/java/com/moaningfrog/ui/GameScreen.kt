@@ -106,7 +106,8 @@ fun GameScreen(
 
     val voice = remember { VoiceController() }
     voice.threshold = VoiceController.thresholdForSensitivity(settings.sensitivity)
-    voice.voiceConfirmMs = if (settings.voiceOnly) VoiceController.VOICE_CONFIRM_MS else 0L
+    voice.voiceConfirmMs = if (settings.voiceRequired) VoiceController.VOICE_CONFIRM_MS else 0L
+    voice.moanOnly = settings.moanOnly
 
     val scope = rememberCoroutineScope()
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
@@ -172,11 +173,12 @@ fun GameScreen(
                 last = now
                 val nowMs = SystemClock.uptimeMillis()
                 val norm = if (useMic) VoiceController.normalize(meter.db.value, settings.noiseFloorDb, settings.loudDb) else 0f
-                val voiced = !settings.voiceOnly || meter.voiced.value
+                val raw = if (useMic) VoiceController.normalize(meter.rawDb.value, settings.noiseFloorDb, settings.loudDb) else 0f
+                val voiced = !settings.voiceRequired || meter.voiced.value
                 // With voice-only on, the pitch check already rejects the game's own sounds, so no
                 // mute: it used to swallow "ah"s right as an obstacle was passed.
-                val muteUntil = if (settings.voiceOnly) 0L else sfx.muteUntilMs
-                val input = if (useMic) voice.update(norm, nowMs, muteUntil, voiced) else SwimInput.None
+                val muteUntil = if (settings.voiceRequired) 0L else sfx.muteUntilMs
+                val input = if (useMic) voice.update(norm, nowMs, muteUntil, voiced, raw) else SwimInput.None
                 if (input.kick != null) pendingKick = input.kick
                 if (pendingTap) {
                     pendingTap = false
