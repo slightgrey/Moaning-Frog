@@ -61,6 +61,7 @@ import com.moaningfrog.game.Phase
 import com.moaningfrog.ui.components.BigButton
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.SoftButton
+import com.moaningfrog.ui.components.SwimPrompt
 import com.moaningfrog.ui.components.VolumeMeter
 import com.moaningfrog.ui.components.rememberMicMeter
 import kotlinx.coroutines.isActive
@@ -237,14 +238,7 @@ fun GameScreen(
             }
 
             if (phase == Phase.Ready) {
-                Text(
-                    if (useMic) "Make a sound to swim!" else "Tap to swim!",
-                    Modifier.align(Alignment.Center).padding(top = 220.dp)
-                        .background(Color.Black.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                SwimPrompt(useMic, Modifier.align(Alignment.Center).padding(top = 240.dp))
             }
 
             AnimatedVisibility(

@@ -30,6 +30,7 @@ import com.moaningfrog.ui.components.BigButton
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.PondBackground
 import com.moaningfrog.ui.components.SoftButton
+import com.moaningfrog.ui.components.SwimPrompt
 
 @Composable
 fun MenuScreen(
@@ -56,7 +57,7 @@ fun MenuScreen(
         ) {
             Spacer(Modifier.height(24.dp))
             Text("Moaning Frog", style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
-            Text("Make some noise to swim!", style = MaterialTheme.typography.titleMedium, color = Sun)
+            SwimPrompt(backdrop = false)
             Canvas(Modifier.fillMaxWidth().height(170.dp)) {
                 val r = size.height * 0.16f
                 drawMenuTadpole(Offset(size.width * 0.58f, size.height * 0.5f + kotlin.math.sin(clock * 2f) * 10f), r, clock)
