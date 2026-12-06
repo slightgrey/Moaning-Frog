@@ -26,10 +26,9 @@ data class SwimInput(
  */
 class VoiceController(
     var threshold: Float = DEFAULT_THRESHOLD,
-    val hysteresis: Float = 0.15f,
-    val refractoryMs: Long = 220L,
-    /** The phone's speaker sits next to its mic, so only a near-full shout overrides the mute. */
-    val muteBoost: Float = 0.50f,
+    val hysteresis: Float = 0.10f,
+    val refractoryMs: Long = 160L,
+    val muteBoost: Float = 0.30f,
 ) {
     private var armed = true
     private var lastKickMs = Long.MIN_VALUE / 2

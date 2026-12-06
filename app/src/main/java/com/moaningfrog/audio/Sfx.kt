@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.SystemClock
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -15,7 +16,9 @@ import kotlin.math.sin
  * the mic while the phone's own speaker is making noise.
  */
 class Sfx {
-    enum class Sound { Blip, Plink, Chime, Bonk }
+    // No sound on a kick: kicks come in quick bursts, and each sound mutes the mic for a moment,
+    // which swallowed the player's next kick (and its speaker bleed could kick by itself).
+    enum class Sound { Plink, Chime, Bonk }
 
     var enabled: Boolean = true
 
@@ -25,9 +28,14 @@ class Sfx {
 
     private val tracks = HashMap<Sound, Pair<AudioTrack, Int>>()
 
+    /**
+     * AudioTrack stop/reload/play can block for several ms. On the game loop's thread that
+     * made frames late and the tadpole visibly hitch, so playback runs on its own thread.
+     */
+    private val player = Executors.newSingleThreadExecutor { r -> Thread(r, "sfx").apply { isDaemon = true } }
+
     init {
-        // Blip and Plink play constantly during a run, so they're kept quiet to limit speaker bleed.
-        add(Sound.Blip, sweep(500.0, 950.0, 0.06, 0.20))
+        // Plink plays on every obstacle, so it's kept quiet to limit speaker bleed.
         add(Sound.Plink, plink(1320.0, 0.10, 0.20))
         add(Sound.Chime, chime(doubleArrayOf(880.0, 1174.7, 1568.0), 0.40, 0.30))
         add(Sound.Bonk, sweep(220.0, 80.0, 0.20, 0.45, square = true))
@@ -36,17 +44,25 @@ class Sfx {
     fun play(sound: Sound) {
         if (!enabled) return
         val (track, durationMs) = tracks[sound] ?: return
+        // Set at once, on the caller's thread, so the mic is muted before the sound can start.
         muteUntilMs = maxOf(muteUntilMs, SystemClock.uptimeMillis() + durationMs + GUARD_MS)
         runCatching {
-            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
-            track.reloadStaticData()
-            track.play()
+            player.execute {
+                runCatching {
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop()
+                    track.reloadStaticData()
+                    track.play()
+                }
+            }
         }
     }
 
     fun release() {
-        tracks.values.forEach { runCatching { it.first.release() } }
+        val all = tracks.values.toList()
         tracks.clear()
+        // Release after any queued playback, on the same thread, then stop the thread.
+        runCatching { player.execute { all.forEach { runCatching { it.first.release() } } } }
+        player.shutdown()
     }
 
     private fun add(sound: Sound, pcm: ShortArray) {
@@ -113,9 +129,9 @@ class Sfx {
         const val RATE = 22_050
         /**
          * Extra mute time after a sound's length. It covers the speaker's output delay (often
-         * 100–200 ms on phones), the mic meter's slow release, and room echo. At 120 ms the
-         * blip reached the mic after the mute ended and kicked again: a feedback loop.
+         * 100–200 ms on phones), the mic meter's release, and room echo. At 120 ms a sound
+         * reached the mic after the mute had ended and caused a kick.
          */
-        const val GUARD_MS = 320L
+        const val GUARD_MS = 280L
     }
 }

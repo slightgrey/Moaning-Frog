@@ -75,7 +75,8 @@ class MicLevelMeter(private val context: Context) {
                     val rms = sqrt(sum / n)
                     val db = if (rms < 1.0) SILENCE_DB else (20.0 * log10(rms / 32768.0)).toFloat()
                     // Fast attack so a shout reacts at once, slower release so it doesn't flicker.
-                    val alpha = if (db > smoothed) 0.6f else 0.15f
+                    // The release is quick enough that a short "ah" drops back and re-arms the next kick fast.
+                    val alpha = if (db > smoothed) 0.6f else 0.25f
                     smoothed += (db - smoothed) * alpha
                     _db.value = smoothed
                 }

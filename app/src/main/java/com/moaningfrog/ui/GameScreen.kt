@@ -168,7 +168,7 @@ fun GameScreen(
                     val events = e.step(config.stepSeconds, pendingKick, input.hold)
                     pendingKick = null
                     for (ev in events) when (ev) {
-                        is GameEvent.Kicked -> sfx.play(Sfx.Sound.Blip)
+                        is GameEvent.Kicked -> Unit // silent on purpose, see Sfx
                         is GameEvent.Scored -> sfx.play(Sfx.Sound.Plink)
                         is GameEvent.LevelUp -> {
                             sfx.play(Sfx.Sound.Chime)

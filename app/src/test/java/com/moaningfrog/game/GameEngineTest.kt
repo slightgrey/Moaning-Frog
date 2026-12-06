@@ -68,7 +68,8 @@ class GameEngineTest {
         val e = engine()
         e.step(dt, 1f, 0f)
         val y0 = e.state.tadpole.y
-        e.run(0.8f)
+        // Long enough for the floaty pond gravity to bring a kicked tadpole back below its start.
+        e.run(1.2f)
         assertTrue("vy should be downward", e.state.tadpole.vy > 0f)
         assertTrue("tadpole should have sunk below its start", e.state.tadpole.y > y0)
     }
