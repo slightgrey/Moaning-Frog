@@ -24,8 +24,8 @@ Made for fun at parties and with friends: a short tutorial, tadpole skins to unl
 
 1. Raise `versionCode` and `versionName` in [app/build.gradle.kts](app/build.gradle.kts).
 2. `.\gradlew.bat assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
-3. Create a GitHub release tagged `v<versionName>` (e.g. `v1.1`) with the APK attached as `MoaningFrog-<versionName>.apk`:
-   `gh release create v1.1 "app/build/outputs/apk/release/app-release.apk#MoaningFrog-1.1.apk" --title "Moaning Frog 1.1" --notes "…"`
+3. Copy the APK to `MoaningFrog-<versionName>.apk` (the file name is what players see), then create a GitHub release tagged `v<versionName>` with it:
+   `gh release create v1.1 MoaningFrog-1.1.apk --title "Moaning Frog 1.1" --notes "…"`
 
 Releases are signed with a private key that is not in this repo (`~/.keystores/moaning-frog.properties` → `moaning-frog.jks`; or `-PmoaningFrogSigning=path` / `MOANING_FROG_SIGNING`). **Back up the key**: phones only accept updates signed with the same key. Without the key, `assembleRelease` signs with the local debug key, which is fine for your own phone. Debug builds use the release key when it's there, so a debug build and a release can replace each other without uninstalling.
 
