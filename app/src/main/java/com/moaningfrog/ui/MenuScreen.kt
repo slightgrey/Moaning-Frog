@@ -3,6 +3,7 @@ package com.moaningfrog.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +40,7 @@ fun MenuScreen(
     profile: Profile,
     onlineAvailable: Boolean,
     onPlay: () -> Unit,
+    onPractice: () -> Unit,
     onLeaderboard: () -> Unit,
     onSettings: () -> Unit,
     onCredits: () -> Unit,
@@ -83,7 +85,10 @@ fun MenuScreen(
             BigButton("Play", onPlay)
             SoftButton("Leaderboard", onLeaderboard)
             SoftButton("Settings", onSettings)
-            TextButton(onClick = onCredits) { Text("Credits", color = Color.White) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onPractice) { Text("How to play", color = Color.White) }
+                TextButton(onClick = onCredits) { Text("Credits", color = Color.White) }
+            }
         }
     }
 }

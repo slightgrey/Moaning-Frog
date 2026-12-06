@@ -31,6 +31,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.launch
 import com.moaningfrog.data.Profile
 import com.moaningfrog.data.Settings
 import com.moaningfrog.ui.CalibrationScreen
@@ -40,6 +41,7 @@ import com.moaningfrog.ui.LeaderboardScreen
 import com.moaningfrog.ui.MenuScreen
 import com.moaningfrog.ui.OnboardingScreen
 import com.moaningfrog.ui.SettingsScreen
+import com.moaningfrog.ui.TutorialScreen
 import com.moaningfrog.ui.MoaningFrogTheme
 import com.moaningfrog.ui.components.PondBackground
 
@@ -57,7 +59,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Onboarding, Menu, Calibrate, Game, Leaderboard, Settings, Credits }
+private enum class Screen { Onboarding, Menu, Calibrate, Tutorial, Game, Leaderboard, Settings, Credits }
 
 private fun Context.micGranted() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -86,20 +88,29 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
     // The player may grant the permission in system settings and come back.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { micAllowed = context.micGranted() }
 
-    fun startPlaying() {
-        screen = if (settings.calibrated || settings.tapMode) Screen.Game else {
-            calibrateReturnsTo = Screen.Game
+    // Set when "How to play" asked for the mic, so the permission result goes to practice.
+    var practiceRequested by rememberSaveable { mutableStateOf(false) }
+
+    /**
+     * Voice players see the practice tutorial before their first game ([practice] forces it).
+     * Anything voice-based needs a calibrated mic first; tap-mode games don't.
+     */
+    fun startPlaying(practice: Boolean = false) {
+        val next = if (practice || (!settings.tapMode && !settings.tutorialDone)) Screen.Tutorial else Screen.Game
+        screen = if (settings.calibrated || (settings.tapMode && next == Screen.Game)) next else {
+            calibrateReturnsTo = next
             Screen.Calibrate
         }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         micAllowed = granted
-        if (granted) startPlaying() else showDenied = true
+        if (granted) startPlaying(practiceRequested) else showDenied = true
     }
 
-    fun play() {
-        if (micAllowed || settings.tapMode) startPlaying()
+    fun play(practice: Boolean = false) {
+        practiceRequested = practice
+        if (micAllowed || (settings.tapMode && !practice)) startPlaying(practice)
         else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
@@ -113,7 +124,8 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             settings = settings,
             profile = profile,
             onlineAvailable = container.online != null,
-            onPlay = ::play,
+            onPlay = { play() },
+            onPractice = { play(practice = true) },
             onLeaderboard = { screen = Screen.Leaderboard },
             onSettings = { screen = Screen.Settings },
             onCredits = { screen = Screen.Credits },
@@ -131,6 +143,13 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             micAllowed = micAllowed,
             onExit = { screen = Screen.Menu },
             onLeaderboard = { screen = Screen.Leaderboard },
+        )
+        Screen.Tutorial -> TutorialScreen(
+            settings = settings,
+            micAllowed = micAllowed,
+            onMarkDone = { if (!settings.tutorialDone) container.appScope.launch { container.settings.setTutorialDone(true) } },
+            onPlay = { screen = Screen.Game },
+            onExit = { screen = Screen.Menu },
         )
         Screen.Leaderboard -> LeaderboardScreen(container.online, profile, settings, onBack = { screen = Screen.Menu })
         Screen.Credits -> CreditsScreen(onBack = { screen = Screen.Menu })

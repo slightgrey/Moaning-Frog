@@ -20,6 +20,11 @@ class GameEngine(
     seed: Long = System.nanoTime(),
     /** Debug: start at a higher level. Runs that use it should not be submitted. */
     val startLevel: Int = 1,
+    /**
+     * Practice pond for the tutorial: no obstacles, and the bed is a soft floor the tadpole
+     * bounces off instead of dying on. Practice runs are never scored or submitted.
+     */
+    val practice: Boolean = false,
 ) {
     val state = GameState(worldWidth, config.worldHeight)
 
@@ -76,7 +81,7 @@ class GameEngine(
         if (kick != null) {
             state.phase = Phase.Playing
             state.timeInPhase = 0f
-            spawnObstacle(x = state.worldWidth + 40f, previousCenter = null)
+            if (!practice) spawnObstacle(x = state.worldWidth + 40f, previousCenter = null)
             events += GameEvent.Started
             applyKick(kick)
         }
@@ -99,6 +104,11 @@ class GameEngine(
             t.y = config.tadpoleRadius
             if (t.vy < 0f) t.vy = 0f
         }
+        // Practice: the bed is a soft floor. Rest just above it with a small bounce.
+        if (practice && t.y + config.tadpoleRadius * config.hitboxScale >= bedTop - 1f) {
+            t.y = bedTop - 1f - config.tadpoleRadius * config.hitboxScale
+            if (t.vy > 0f) t.vy = -t.vy * 0.25f
+        }
 
         val targetTilt = (t.vy / config.maxSinkSpeed * 55f).coerceIn(-25f, 55f)
         t.tilt += (targetTilt - t.tilt) * min(1f, dt * 10f)
@@ -114,7 +124,7 @@ class GameEngine(
         state.obstacles.removeAll { it.x + config.obstacleWidth < -40f }
 
         val spacing = DifficultyCurve.spacing(state.level, config)
-        if (distanceSinceSpawn >= spacing) {
+        if (!practice && distanceSinceSpawn >= spacing) {
             val last = state.obstacles.lastOrNull()
             val spawnX = (last?.x ?: state.worldWidth) + spacing
             spawnObstacle(x = max(spawnX, state.worldWidth + 40f), previousCenter = last?.gapCenter)
@@ -134,7 +144,7 @@ class GameEngine(
             }
         }
 
-        if (collides()) die()
+        if (!practice && collides()) die()
     }
 
     private fun stepDead(dt: Float, kick: Float?) {

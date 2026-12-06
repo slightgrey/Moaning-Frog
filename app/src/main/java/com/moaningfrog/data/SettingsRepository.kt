@@ -20,6 +20,8 @@ data class Settings(
     /** Only a human voice kicks; claps, knocks and other noises are ignored. */
     val voiceOnly: Boolean = true,
     val sfxOn: Boolean = true,
+    /** The practice tutorial was finished or skipped; it shows before the first real game. */
+    val tutorialDone: Boolean = false,
     /** Tap to kick, for debugging and quiet places. */
     val tapMode: Boolean = false,
     /** Debug builds only: start runs at this level. */
@@ -37,6 +39,7 @@ class SettingsRepository(private val context: Context) {
         val sfxOn = booleanPreferencesKey("sfx_on")
         val voiceOnly = booleanPreferencesKey("voice_only")
         val tapMode = booleanPreferencesKey("tap_mode")
+        val tutorialDone = booleanPreferencesKey("tutorial_done")
         val debugStartLevel = intPreferencesKey("debug_start_level")
     }
 
@@ -52,6 +55,7 @@ class SettingsRepository(private val context: Context) {
             sfxOn = p[Keys.sfxOn] ?: d.sfxOn,
             voiceOnly = p[Keys.voiceOnly] ?: d.voiceOnly,
             tapMode = p[Keys.tapMode] ?: d.tapMode,
+            tutorialDone = p[Keys.tutorialDone] ?: d.tutorialDone,
             debugStartLevel = p[Keys.debugStartLevel] ?: d.debugStartLevel,
         )
     }
@@ -83,6 +87,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSfxOn(value: Boolean) = context.prefs.edit { it[Keys.sfxOn] = value }
     suspend fun setVoiceOnly(value: Boolean) = context.prefs.edit { it[Keys.voiceOnly] = value }
     suspend fun setTapMode(value: Boolean) = context.prefs.edit { it[Keys.tapMode] = value }
+    suspend fun setTutorialDone(value: Boolean) = context.prefs.edit { it[Keys.tutorialDone] = value }
     suspend fun setDebugStartLevel(value: Int) = context.prefs.edit { it[Keys.debugStartLevel] = value.coerceIn(1, 30) }
 
     suspend fun resetHighScore() = context.prefs.edit {
