@@ -1,0 +1,19 @@
+.gradle/
+build/
+/local.properties
+/.idea/
+*.iml
+.DS_Store
+/captures
+.externalNativeBuild
+.cxx
+# Firebase config is per-project; each developer downloads their own
+app/google-services.json
+firebase/rules-test/node_modules/
+firebase/*.log
+firebase/**/*-debug.log
+
+# Release signing (never commit)
+keystore.properties
+*.jks
+*.keystore

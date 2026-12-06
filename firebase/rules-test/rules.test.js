@@ -1,0 +1,108 @@
+// Firestore security rules tests. Run from this folder with: npm install && npm test
+// (needs Java on PATH for the Firestore emulator; it never touches a real project).
+import { readFileSync } from "node:fs";
+import { after, before, beforeEach, describe, test } from "node:test";
+import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+
+let env;
+const GROUP = "LAMN42";
+
+const score = (best, extra = {}) => ({ nickname: "Alice", best, level: 1, updatedAt: serverTimestamp(), ...extra });
+const globalScore = (best, extra = {}) => score(best, { groupCode: GROUP, ...extra });
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-team-lamian",
+    firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8") },
+  });
+});
+
+after(async () => env?.cleanup());
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `groups/${GROUP}`), { name: "Test group", createdBy: "bob", createdAt: new Date() });
+  });
+});
+
+const alice = () => env.authenticatedContext("alice").firestore();
+const bob = () => env.authenticatedContext("bob").firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+
+describe("scores", () => {
+  test("a player can post a valid score for themselves", async () => {
+    await assertSucceeds(setDoc(doc(alice(), `groups/${GROUP}/scores/alice`), score(12)));
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(12)));
+  });
+
+  test("a valid improvement is accepted", async () => {
+    await assertSucceeds(setDoc(doc(alice(), `groups/${GROUP}/scores/alice`), score(12)));
+    await assertSucceeds(setDoc(doc(alice(), `groups/${GROUP}/scores/alice`), score(20, { level: 3 })));
+  });
+
+  test("the same best with a new nickname is accepted", async () => {
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(12)));
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(12, { nickname: "Ally" })));
+  });
+
+  test("a player can't write another player's doc", async () => {
+    await assertFails(setDoc(doc(alice(), `groups/${GROUP}/scores/bob`), score(99)));
+    await assertFails(setDoc(doc(alice(), "globalScores/bob"), globalScore(99)));
+  });
+
+  test("a player can't lower their own best", async () => {
+    await assertSucceeds(setDoc(doc(alice(), `groups/${GROUP}/scores/alice`), score(30)));
+    await assertFails(setDoc(doc(alice(), `groups/${GROUP}/scores/alice`), score(5)));
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(30)));
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(5)));
+  });
+
+  test("a player can't delete a score", async () => {
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(3)));
+    await assertFails(deleteDoc(doc(alice(), "globalScores/alice")));
+  });
+
+  test("invalid data is rejected", async () => {
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(-1)));
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(50000)));
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(3, { nickname: "A" })));
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(3, { updatedAt: new Date(0) })));
+    await assertFails(setDoc(doc(alice(), "globalScores/alice"), globalScore(3, { admin: true })));
+  });
+
+  test("scores can't be posted to a group that doesn't exist", async () => {
+    await assertFails(setDoc(doc(alice(), "groups/ZZZZZZ/scores/alice"), score(3)));
+  });
+
+  test("an unauthenticated user can't read or write", async () => {
+    await assertFails(getDoc(doc(anon(), "globalScores/alice")));
+    await assertFails(setDoc(doc(anon(), "globalScores/alice"), globalScore(3)));
+    await assertFails(getDoc(doc(anon(), `groups/${GROUP}`)));
+  });
+
+  test("signed-in players can read the boards", async () => {
+    await assertSucceeds(setDoc(doc(alice(), "globalScores/alice"), globalScore(3)));
+    await assertSucceeds(getDoc(doc(bob(), "globalScores/alice")));
+  });
+});
+
+describe("groups", () => {
+  test("a player can create a group with a valid code", async () => {
+    await assertSucceeds(setDoc(doc(alice(), "groups/ABC234"), { name: "Alice's group", createdBy: "alice", createdAt: serverTimestamp() }));
+  });
+
+  test("codes with look-alike characters are rejected", async () => {
+    await assertFails(setDoc(doc(alice(), "groups/ABCO12"), { name: "x", createdBy: "alice", createdAt: serverTimestamp() }));
+  });
+
+  test("a group can't be created on behalf of someone else", async () => {
+    await assertFails(setDoc(doc(alice(), "groups/ABC234"), { name: "x", createdBy: "bob", createdAt: serverTimestamp() }));
+  });
+
+  test("an existing group can't be overwritten or deleted", async () => {
+    await assertFails(setDoc(doc(alice(), `groups/${GROUP}`), { name: "mine now", createdBy: "alice", createdAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(bob(), `groups/${GROUP}`)));
+  });
+});

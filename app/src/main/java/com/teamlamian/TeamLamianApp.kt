@@ -1,0 +1,72 @@
+package com.teamlamian
+
+import android.app.Application
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.teamlamian.data.ProfileRepository
+import com.teamlamian.data.SettingsRepository
+import com.teamlamian.data.remote.AuthManager
+import com.teamlamian.data.remote.GroupRepository
+import com.teamlamian.data.remote.LeaderboardRepository
+import com.teamlamian.data.remote.SubmitResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** Online services; null when the app was built without app/google-services.json. */
+class Online(
+    val auth: AuthManager,
+    val groups: GroupRepository,
+    val leaderboard: LeaderboardRepository,
+)
+
+class AppContainer(app: Application) {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val settings = SettingsRepository(app)
+    val profile = ProfileRepository(app)
+    val online: Online? = createOnline(app)
+
+    /**
+     * Pushes the local best to the boards, e.g. after joining a group or renaming,
+     * so the group sees scores made before joining.
+     */
+    fun syncLocalBest() {
+        val online = online ?: return
+        appScope.launch {
+            val s = settings.current()
+            val p = profile.current()
+            if (s.highScore > 0 && p.hasNickname) {
+                online.leaderboard.submitBest(p.nickname, p.groupCode.ifBlank { null }, s.highScore, s.highScoreLevel)
+            }
+        }
+    }
+
+    suspend fun submitRun(score: Int, level: Int): SubmitResult? {
+        val online = online ?: return null
+        val p = profile.current()
+        if (!p.hasNickname) return null
+        return online.leaderboard.submitBest(p.nickname, p.groupCode.ifBlank { null }, score, level)
+    }
+
+    private fun createOnline(app: Application): Online? {
+        if (!BuildConfig.HAS_FIREBASE) return null
+        val firebase = FirebaseApp.getApps(app).firstOrNull() ?: FirebaseApp.initializeApp(app) ?: return null
+        val auth = AuthManager(FirebaseAuth.getInstance(firebase))
+        val db = FirebaseFirestore.getInstance(firebase)
+        return Online(auth, GroupRepository(db, auth), LeaderboardRepository(db, auth))
+    }
+}
+
+class TeamLamianApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        // Sign in quietly in the background so the leaderboard is ready when needed.
+        container.online?.let { online -> container.appScope.launch { online.auth.ensureSignedIn() } }
+    }
+}

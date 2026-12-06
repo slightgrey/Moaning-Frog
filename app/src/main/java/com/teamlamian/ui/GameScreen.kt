@@ -1,0 +1,317 @@
+package com.teamlamian.ui
+
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.teamlamian.AppContainer
+import com.teamlamian.BuildConfig
+import com.teamlamian.audio.Sfx
+import com.teamlamian.audio.SwimInput
+import com.teamlamian.audio.VoiceController
+import com.teamlamian.data.Profile
+import com.teamlamian.data.Settings
+import com.teamlamian.data.remote.SubmitResult
+import com.teamlamian.game.DifficultyCurve
+import com.teamlamian.game.GameConfig
+import com.teamlamian.game.GameEngine
+import com.teamlamian.game.GameEvent
+import com.teamlamian.game.GameRenderer.drawPond
+import com.teamlamian.game.Phase
+import com.teamlamian.ui.components.BigButton
+import com.teamlamian.ui.components.Panel
+import com.teamlamian.ui.components.SoftButton
+import com.teamlamian.ui.components.VolumeMeter
+import com.teamlamian.ui.components.rememberMicMeter
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+private data class RunResult(
+    val score: Int,
+    val level: Int,
+    val best: Int,
+    val newBest: Boolean,
+    val online: String?,
+)
+
+@Composable
+fun GameScreen(
+    container: AppContainer,
+    settings: Settings,
+    profile: Profile,
+    micAllowed: Boolean,
+    onExit: () -> Unit,
+    onLeaderboard: () -> Unit,
+) {
+    BackHandler(onBack = onExit)
+    val config = remember { GameConfig() }
+    val useMic = micAllowed && !settings.tapMode
+    val tapAllowed = settings.tapMode || !micAllowed
+    val startLevel = if (BuildConfig.DEBUG) settings.debugStartLevel else 1
+
+    val meter = rememberMicMeter(enabled = useMic)
+    val sfx = remember { Sfx() }
+    DisposableEffect(Unit) { onDispose { sfx.release() } }
+    sfx.enabled = settings.sfxOn
+
+    val voice = remember { VoiceController() }
+    voice.threshold = VoiceController.thresholdForSensitivity(settings.sensitivity)
+
+    val scope = rememberCoroutineScope()
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    var engine by remember { mutableStateOf<GameEngine?>(null) }
+    var frame by remember { mutableLongStateOf(0L) }
+    var volume by remember { mutableFloatStateOf(0f) }
+    var phase by remember { mutableStateOf(Phase.Ready) }
+    var score by remember { mutableIntStateOf(0) }
+    var level by remember { mutableIntStateOf(startLevel) }
+    var bannerLevel by remember { mutableIntStateOf(0) }
+    var bannerUntil by remember { mutableLongStateOf(0L) }
+    var showBanner by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<RunResult?>(null) }
+    var pendingTap by remember { mutableStateOf(false) }
+
+    // Build the engine once the view's aspect ratio is known.
+    LaunchedEffect(viewSize, startLevel) {
+        if (viewSize.width > 0 && viewSize.height > 0) {
+            val worldWidth = viewSize.width.toFloat() / viewSize.height * config.worldHeight
+            engine = GameEngine(worldWidth, config, startLevel = startLevel)
+            voice.reset()
+            result = null
+        }
+    }
+
+    fun onRunEnded(runScore: Int, runLevel: Int) {
+        scope.launch {
+            val previousBest = container.settings.current().highScore
+            val newBest = container.settings.recordRun(runScore, runLevel)
+            val best = maxOf(previousBest, runScore)
+            val debugRun = startLevel > 1
+            val submit = newBest && !debugRun && container.online != null
+            result = RunResult(runScore, runLevel, best, newBest, if (submit) "Saving to leaderboard…" else null)
+            if (submit) {
+                val text = when (val r = container.submitRun(runScore, runLevel)) {
+                    is SubmitResult.Synced -> buildString {
+                        append("New best on the leaderboard!")
+                        if (r.groupRank != null && profile.hasGroup) append(" #${r.groupRank} in ${profile.groupCode}")
+                        if (r.globalRank != null) append(" · #${r.globalRank} worldwide")
+                    }
+                    SubmitResult.SavedOffline -> "Saved offline – will sync when you're back online"
+                    SubmitResult.NotSignedIn -> "Couldn't reach the leaderboard – your best is saved on this phone"
+                    null -> null
+                }
+                result = result?.copy(online = text)
+            }
+        }
+    }
+
+    // Game loop: fixed 120 Hz simulation steps, one draw per display frame.
+    LaunchedEffect(engine, useMic) {
+        val e = engine ?: return@LaunchedEffect
+        var last = 0L
+        var acc = 0f
+        var pendingKick: Float? = null
+        while (isActive) {
+            withFrameNanos { now ->
+                val frameDt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
+                last = now
+                val nowMs = SystemClock.uptimeMillis()
+                val norm = if (useMic) VoiceController.normalize(meter.db.value, settings.noiseFloorDb, settings.loudDb) else 0f
+                val input = if (useMic) voice.update(norm, nowMs, sfx.muteUntilMs) else SwimInput.None
+                if (input.kick != null) pendingKick = input.kick
+                if (pendingTap) {
+                    pendingTap = false
+                    pendingKick = 1.15f
+                }
+                acc += frameDt
+                while (acc >= config.stepSeconds) {
+                    val events = e.step(config.stepSeconds, pendingKick, input.hold)
+                    pendingKick = null
+                    for (ev in events) when (ev) {
+                        is GameEvent.Kicked -> sfx.play(Sfx.Sound.Blip)
+                        is GameEvent.Scored -> sfx.play(Sfx.Sound.Plink)
+                        is GameEvent.LevelUp -> {
+                            sfx.play(Sfx.Sound.Chime)
+                            bannerLevel = ev.level
+                            bannerUntil = nowMs + 1600
+                        }
+                        is GameEvent.Died -> {
+                            sfx.play(Sfx.Sound.Bonk)
+                            onRunEnded(ev.score, ev.level)
+                        }
+                        GameEvent.Started, GameEvent.Restarted -> {
+                            result = null
+                            bannerUntil = 0L
+                        }
+                    }
+                    acc -= config.stepSeconds
+                }
+                volume = norm
+                showBanner = nowMs < bannerUntil && e.state.phase == Phase.Playing
+                phase = e.state.phase
+                score = e.state.score
+                level = e.state.level
+                frame++
+            }
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(PondDeep)
+            .onSizeChanged { viewSize = it }
+            .pointerInput(tapAllowed) {
+                detectTapGestures { if (tapAllowed) pendingTap = true }
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            if (frame < 0L) return@Canvas // reading frame redraws every display frame
+            engine?.let { drawPond(it.state, config, volume) }
+        }
+
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // HUD: level and speed (left), score (center), voice meter (right).
+            Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
+                Text("Level $level", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Speed ×" + "%.2f".format(DifficultyCurve.speedMultiplier(level)),
+                    color = Sun,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Text(
+                "$score",
+                Modifier.align(Alignment.TopCenter).padding(top = 28.dp),
+                color = Color.White,
+                fontSize = 64.sp,
+                fontWeight = FontWeight.Black,
+            )
+            if (useMic) {
+                VolumeMeter(
+                    level = { volume },
+                    threshold = voice.threshold,
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).width(16.dp).height(180.dp),
+                )
+            }
+
+            if (phase == Phase.Ready) {
+                Text(
+                    if (useMic) "Make a sound to swim!" else "Tap to swim!",
+                    Modifier.align(Alignment.Center).padding(top = 220.dp)
+                        .background(Color.Black.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showBanner,
+                modifier = Modifier.align(Alignment.Center),
+                enter = fadeIn() + scaleIn(initialScale = 0.6f),
+                exit = fadeOut(),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Level $bannerLevel!", color = Sun, fontSize = 48.sp, fontWeight = FontWeight.Black)
+                    Text("Faster!", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+
+            val r = result
+            if (phase == Phase.Dead && r != null) {
+                GameOverPanel(
+                    result = r,
+                    voiceRetry = useMic,
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    onRetry = {
+                        engine?.reset()
+                        voice.reset()
+                        result = null
+                    },
+                    onLeaderboard = onLeaderboard,
+                    onMenu = onExit,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameOverPanel(
+    result: RunResult,
+    voiceRetry: Boolean,
+    modifier: Modifier,
+    onRetry: () -> Unit,
+    onLeaderboard: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    Panel(modifier.background(PondDeep.copy(alpha = 0.6f), RoundedCornerShape(24.dp))) {
+        Text("Game over", style = MaterialTheme.typography.displayMedium, color = Color.White, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Stat("Obstacles", "${result.score}")
+            Stat("Level", "${result.level}")
+            Stat("Best", "${result.best}")
+        }
+        if (result.newBest) {
+            Text("New personal best!", color = Sun, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+        result.online?.let {
+            Text(it, color = PondLight, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+        BigButton("Retry", onRetry)
+        if (voiceRetry) {
+            Text("…or just make a sound", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+        SoftButton("Leaderboard", onLeaderboard)
+        SoftButton("Menu", onMenu)
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+        Text(label, color = PondLight)
+    }
+}

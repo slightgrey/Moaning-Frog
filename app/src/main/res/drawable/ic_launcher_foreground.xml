@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- tail -->
+    <path android:fillColor="#FF1F2A30"
+        android:pathData="M48,56 C40,50 34,62 26,58 C20,55 18,62 24,64 C32,68 38,60 46,64 Z" />
+    <!-- head -->
+    <path android:fillColor="#FF1F2A30"
+        android:pathData="M62,56 m-15,0 a15,13 0,1 1,30 0 a15,13 0,1 1,-30 0" />
+    <!-- eye white -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M68,51 m-5,0 a5,5 0,1 1,10 0 a5,5 0,1 1,-10 0" />
+    <!-- pupil -->
+    <path android:fillColor="#FF000000"
+        android:pathData="M69.5,51 m-2.3,0 a2.3,2.3 0,1 1,4.6 0 a2.3,2.3 0,1 1,-4.6 0" />
+    <!-- open mouth -->
+    <path android:fillColor="#FFE85D75"
+        android:pathData="M74,60 m-3,0 a3,2.4 0,1 1,6 0 a3,2.4 0,1 1,-6 0" />
+    <!-- bubbles -->
+    <path android:fillColor="#AAFFFFFF"
+        android:pathData="M82,44 m-3,0 a3,3 0,1 1,6 0 a3,3 0,1 1,-6 0" />
+    <path android:fillColor="#88FFFFFF"
+        android:pathData="M86,36 m-2,0 a2,2 0,1 1,4 0 a2,2 0,1 1,-4 0" />
+</vector>

@@ -1,0 +1,78 @@
+rules_version = '2';
+
+// Team Lamian leaderboard rules.
+//
+// groups/{code}               created once, then read-only
+// groups/{code}/scores/{uid}  one doc per player per group: their best run
+// globalScores/{uid}          one doc per player: their best run
+//
+// Players sign in anonymously. Each player writes only their own score docs, and a
+// score can never go down. Scores are computed on the phone, so a determined cheater
+// could still post a fake one; add App Check (Play Integrity) if that ever matters.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function validScore(d) {
+      return d.best is int && d.best >= 0 && d.best <= 10000
+        && d.level is int && d.level >= 1 && d.level <= 1000
+        && d.nickname is string && d.nickname.size() >= 2 && d.nickname.size() <= 16
+        && d.updatedAt == request.time;
+    }
+
+    // Same best is allowed so a renamed player can refresh their nickname.
+    function notLower() {
+      return request.resource.data.best >= resource.data.best;
+    }
+
+    match /groups/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+
+      match /scores/{uid} {
+        allow read: if signedIn();
+        allow create: if isOwner(uid)
+          && exists(/databases/$(database)/documents/groups/$(code))
+          && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt'])
+          && validScore(request.resource.data);
+        allow update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt'])
+          && validScore(request.resource.data)
+          && notLower();
+        allow delete: if false;
+      }
+    }
+
+    match /globalScores/{uid} {
+      allow read: if signedIn();
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'groupCode'])
+        && validScore(request.resource.data)
+        && request.resource.data.groupCode is string && request.resource.data.groupCode.size() <= 6;
+      allow update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'groupCode'])
+        && validScore(request.resource.data)
+        && request.resource.data.groupCode is string && request.resource.data.groupCode.size() <= 6
+        && notLower();
+      allow delete: if false;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

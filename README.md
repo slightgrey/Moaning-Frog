@@ -1,0 +1,73 @@
+# Team Lamian
+
+A voice-controlled Android game. Your tadpole swims through a pond, and **your voice is the controller**:
+
+- **Short sound ("ah!")**: a swim kick. Louder sounds kick harder.
+- **Held sound ("aaaah…")**: the tadpole sinks more slowly.
+- **Silence**: it sinks.
+
+Swim through the gaps between reeds, roots, rocks and weeds. Every 10 obstacles you reach a new level, and the pond scrolls faster. Whoever passes the most obstacles wins. Each player plays on their own phone, and the group shares a live online leaderboard.
+
+## Build and run
+
+You need Android Studio, or only its bundled JDK.
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat testDebugUnitTest      # game, difficulty, voice and group-code tests
+.\gradlew.bat installDebug           # build and install on a connected phone or emulator
+```
+
+A real phone works best, because the game depends on the microphone. On the emulator, open **Extended controls → Microphone** and turn on *"Virtual microphone uses host audio input"*.
+
+Without Firebase set up, the game still works fully offline: you get local best scores and tap mode, and the leaderboard screen says the online leaderboard isn't set up yet.
+
+## Turn on the group leaderboard (Firebase, one-time setup)
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project, then **add an Android app** with the package name `com.teamlamian`.
+2. Download `google-services.json` and put it at `app/google-services.json`. The file is git-ignored. The build picks it up automatically.
+3. Go to **Build → Authentication → Sign-in method** and enable **Anonymous**.
+4. Go to **Build → Firestore Database** and create a database in **production mode**.
+5. Deploy the security rules from the `firebase/` folder:
+   ```powershell
+   cd firebase
+   npx firebase-tools login
+   npx firebase-tools deploy --only firestore:rules,firestore:indexes --project <your-project-id>
+   ```
+   You can also paste the contents of `firebase/firestore.rules` into **Firestore → Rules** in the console.
+6. Rebuild, then install the new build on every phone in the group.
+
+The free Spark plan is more than enough for a group.
+
+### How groups work
+
+- On first launch, each player picks a **nickname**. They then either **create a group**, which gets a 6-character code such as `LAMN42` that they share with the button, or **join** one with a code.
+- The leaderboard has **Group** and **Global** tabs. Both update live while people play.
+- A score is uploaded only when it beats your own best. When a phone is offline, the score is saved and syncs later.
+
+### Test the security rules
+
+The tests use the local Firestore emulator and never touch a real project. Java must be on `PATH`.
+
+```powershell
+cd firebase\rules-test
+npm install
+$env:PATH = "C:\Program Files\Android\Android Studio\jbr\bin;$env:PATH"
+npm test
+```
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `app/src/main/java/com/teamlamian/game/` | The pure game simulation (`GameEngine`, `DifficultyCurve`) and the renderer, which draws everything in code |
+| `app/src/main/java/com/teamlamian/audio/` | The mic level meter, voice → kick logic (`VoiceController`) and synthesized sound effects |
+| `app/src/main/java/com/teamlamian/data/` | Local settings and profile (DataStore), plus Firebase groups and leaderboard |
+| `app/src/main/java/com/teamlamian/ui/` | Compose screens: onboarding, menu, calibration, game, leaderboard and settings |
+| `firebase/` | Firestore rules, indexes and the rules tests |
+
+## Tuning
+
+- Physics and sizes are in `game/GameConfig.kt`. The speed-up per level is in `game/Difficulty.kt`.
+- Voice behavior is in `audio/VoiceController.kt`: the threshold, hysteresis, refractory period and the threshold boost while the game's own sounds play.
+- In **debug builds**, Settings has a *"start at level N"* slider for testing the fast levels. Debug runs are never uploaded.

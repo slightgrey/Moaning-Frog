@@ -1,0 +1,87 @@
+package com.teamlamian.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+data class Settings(
+    val highScore: Int = 0,
+    val highScoreLevel: Int = 1,
+    val calibrated: Boolean = false,
+    val noiseFloorDb: Float = -60f,
+    val loudDb: Float = -20f,
+    /** 0..1, higher = smaller sounds trigger a kick. */
+    val sensitivity: Float = 0.65f,
+    val sfxOn: Boolean = true,
+    /** Tap to kick, for debugging and quiet places. */
+    val tapMode: Boolean = false,
+    /** Debug builds only: start runs at this level. */
+    val debugStartLevel: Int = 1,
+)
+
+class SettingsRepository(private val context: Context) {
+    private object Keys {
+        val highScore = intPreferencesKey("high_score")
+        val highScoreLevel = intPreferencesKey("high_score_level")
+        val calibrated = booleanPreferencesKey("calibrated")
+        val noiseFloorDb = floatPreferencesKey("noise_floor_db")
+        val loudDb = floatPreferencesKey("loud_db")
+        val sensitivity = floatPreferencesKey("sensitivity")
+        val sfxOn = booleanPreferencesKey("sfx_on")
+        val tapMode = booleanPreferencesKey("tap_mode")
+        val debugStartLevel = intPreferencesKey("debug_start_level")
+    }
+
+    val settings: Flow<Settings> = context.prefs.data.map { p ->
+        val d = Settings()
+        Settings(
+            highScore = p[Keys.highScore] ?: d.highScore,
+            highScoreLevel = p[Keys.highScoreLevel] ?: d.highScoreLevel,
+            calibrated = p[Keys.calibrated] ?: d.calibrated,
+            noiseFloorDb = p[Keys.noiseFloorDb] ?: d.noiseFloorDb,
+            loudDb = p[Keys.loudDb] ?: d.loudDb,
+            sensitivity = p[Keys.sensitivity] ?: d.sensitivity,
+            sfxOn = p[Keys.sfxOn] ?: d.sfxOn,
+            tapMode = p[Keys.tapMode] ?: d.tapMode,
+            debugStartLevel = p[Keys.debugStartLevel] ?: d.debugStartLevel,
+        )
+    }
+
+    suspend fun current(): Settings = settings.first()
+
+    /** Saves the run if it beats the local best. Returns true when it was a new best. */
+    suspend fun recordRun(score: Int, level: Int): Boolean {
+        var improved = false
+        context.prefs.edit { p ->
+            if (score > (p[Keys.highScore] ?: 0)) {
+                p[Keys.highScore] = score
+                p[Keys.highScoreLevel] = level
+                improved = true
+            }
+        }
+        return improved
+    }
+
+    suspend fun saveCalibration(noiseFloorDb: Float, loudDb: Float) {
+        context.prefs.edit {
+            it[Keys.noiseFloorDb] = noiseFloorDb
+            it[Keys.loudDb] = loudDb
+            it[Keys.calibrated] = true
+        }
+    }
+
+    suspend fun setSensitivity(value: Float) = context.prefs.edit { it[Keys.sensitivity] = value.coerceIn(0f, 1f) }
+    suspend fun setSfxOn(value: Boolean) = context.prefs.edit { it[Keys.sfxOn] = value }
+    suspend fun setTapMode(value: Boolean) = context.prefs.edit { it[Keys.tapMode] = value }
+    suspend fun setDebugStartLevel(value: Int) = context.prefs.edit { it[Keys.debugStartLevel] = value.coerceIn(1, 30) }
+
+    suspend fun resetHighScore() = context.prefs.edit {
+        it.remove(Keys.highScore)
+        it.remove(Keys.highScoreLevel)
+    }
+}
