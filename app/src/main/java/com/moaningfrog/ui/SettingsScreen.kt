@@ -126,6 +126,12 @@ fun SettingsScreen(
 
             // --- Toggles
             Panel {
+                ToggleRow("Only my voice makes kicks", settings.voiceOnly) { v -> scope.launch { container.settings.setVoiceOnly(v) } }
+                Text(
+                    "Claps, knocks and other noises are ignored. Turn this off if your voice doesn't register.",
+                    color = PondLight,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 ToggleRow("Sound effects", settings.sfxOn) { v -> scope.launch { container.settings.setSfxOn(v) } }
                 ToggleRow("Tap to swim (no voice)", settings.tapMode) { v -> scope.launch { container.settings.setTapMode(v) } }
             }

@@ -15,8 +15,10 @@ data class Settings(
     val calibrated: Boolean = false,
     val noiseFloorDb: Float = -60f,
     val loudDb: Float = -20f,
-    /** 0..1, higher = smaller sounds trigger a kick. */
-    val sensitivity: Float = 0.65f,
+    /** 0..1, higher = smaller sounds trigger a kick. 0.90 felt right in phone testing. */
+    val sensitivity: Float = 0.90f,
+    /** Only a human voice kicks; claps, knocks and other noises are ignored. */
+    val voiceOnly: Boolean = true,
     val sfxOn: Boolean = true,
     /** Tap to kick, for debugging and quiet places. */
     val tapMode: Boolean = false,
@@ -33,6 +35,7 @@ class SettingsRepository(private val context: Context) {
         val loudDb = floatPreferencesKey("loud_db")
         val sensitivity = floatPreferencesKey("sensitivity")
         val sfxOn = booleanPreferencesKey("sfx_on")
+        val voiceOnly = booleanPreferencesKey("voice_only")
         val tapMode = booleanPreferencesKey("tap_mode")
         val debugStartLevel = intPreferencesKey("debug_start_level")
     }
@@ -47,6 +50,7 @@ class SettingsRepository(private val context: Context) {
             loudDb = p[Keys.loudDb] ?: d.loudDb,
             sensitivity = p[Keys.sensitivity] ?: d.sensitivity,
             sfxOn = p[Keys.sfxOn] ?: d.sfxOn,
+            voiceOnly = p[Keys.voiceOnly] ?: d.voiceOnly,
             tapMode = p[Keys.tapMode] ?: d.tapMode,
             debugStartLevel = p[Keys.debugStartLevel] ?: d.debugStartLevel,
         )
@@ -77,6 +81,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSensitivity(value: Float) = context.prefs.edit { it[Keys.sensitivity] = value.coerceIn(0f, 1f) }
     suspend fun setSfxOn(value: Boolean) = context.prefs.edit { it[Keys.sfxOn] = value }
+    suspend fun setVoiceOnly(value: Boolean) = context.prefs.edit { it[Keys.voiceOnly] = value }
     suspend fun setTapMode(value: Boolean) = context.prefs.edit { it[Keys.tapMode] = value }
     suspend fun setDebugStartLevel(value: Int) = context.prefs.edit { it[Keys.debugStartLevel] = value.coerceIn(1, 30) }
 

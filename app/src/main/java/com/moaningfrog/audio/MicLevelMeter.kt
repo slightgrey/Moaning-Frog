@@ -29,6 +29,10 @@ class MicLevelMeter(private val context: Context) {
     private val _db = MutableStateFlow(SILENCE_DB)
     val db: StateFlow<Float> = _db.asStateFlow()
 
+    private val _voiced = MutableStateFlow(false)
+    /** Whether the latest audio sounds like a human voice (see [VoicingDetector]). */
+    val voiced: StateFlow<Boolean> = _voiced.asStateFlow()
+
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
@@ -60,6 +64,7 @@ class MicLevelMeter(private val context: Context) {
                 return@launch
             }
             val buffer = ShortArray(CHUNK)
+            val voicing = VoicingDetector(SAMPLE_RATE)
             var smoothed = SILENCE_DB
             try {
                 record.startRecording()
@@ -78,12 +83,14 @@ class MicLevelMeter(private val context: Context) {
                     // The release is quick enough that a short "ah" drops back and re-arms the next kick fast.
                     val alpha = if (db > smoothed) 0.6f else 0.25f
                     smoothed += (db - smoothed) * alpha
+                    _voiced.value = voicing.process(buffer, n)
                     _db.value = smoothed
                 }
             } finally {
                 runCatching { record.stop() }
                 record.release()
                 _running.value = false
+                _voiced.value = false
                 _db.value = SILENCE_DB
             }
         }

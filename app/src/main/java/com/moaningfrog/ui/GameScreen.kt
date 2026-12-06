@@ -157,7 +157,8 @@ fun GameScreen(
                 last = now
                 val nowMs = SystemClock.uptimeMillis()
                 val norm = if (useMic) VoiceController.normalize(meter.db.value, settings.noiseFloorDb, settings.loudDb) else 0f
-                val input = if (useMic) voice.update(norm, nowMs, sfx.muteUntilMs) else SwimInput.None
+                val voiced = !settings.voiceOnly || meter.voiced.value
+                val input = if (useMic) voice.update(norm, nowMs, sfx.muteUntilMs, voiced) else SwimInput.None
                 if (input.kick != null) pendingKick = input.kick
                 if (pendingTap) {
                     pendingTap = false

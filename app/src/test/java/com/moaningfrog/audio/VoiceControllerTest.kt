@@ -73,6 +73,32 @@ class VoiceControllerTest {
     }
 
     @Test
+    fun loudNoiseThatIsNotAVoiceDoesNothing() {
+        val vc = VoiceController(threshold = 0.35f)
+        val out = List(10) { i -> vc.update(0.8f, 1000L + i * 20, voiced = false) }
+        assertTrue(out.all { it.kick == null && it.hold == 0f })
+    }
+
+    @Test
+    fun voiceStartingDuringNoiseKicksWhenItsPitchIsHeard() {
+        val vc = VoiceController(threshold = 0.35f)
+        vc.update(0f, 1000L, voiced = false)
+        assertNull(vc.update(0.7f, 1020L, voiced = false).kick) // loud, no pitch yet
+        assertNotNull(vc.update(0.7f, 1040L, voiced = true).kick) // pitch arrives: kick
+    }
+
+    @Test
+    fun heldVoiceSurvivesBriefPitchDropouts() {
+        val vc = VoiceController(threshold = 0.35f)
+        vc.update(0f, 1000L)
+        assertNotNull(vc.update(0.7f, 1020L, voiced = true).kick)
+        // A 60 ms dropout inside the held sound keeps the hold...
+        assertTrue(vc.update(0.7f, 1080L, voiced = false).hold > 0f)
+        // ...but once the voice has been gone longer than the hangover, the hold stops.
+        assertEquals(0f, vc.update(0.7f, 1020L + VoiceController.VOICE_HANGOVER_MS + 40, voiced = false).hold, 0f)
+    }
+
+    @Test
     fun normalizeUsesCalibration() {
         assertEquals(0f, VoiceController.normalize(-70f, floorDb = -60f, loudDb = -20f), 0f)
         assertEquals(0.5f, VoiceController.normalize(-40f, floorDb = -60f, loudDb = -20f), 0.0001f)

@@ -23,6 +23,11 @@ data class SwimInput(
  * - While the game's own sound effects play (`muteUntilMs`), the threshold is raised by
  *   [muteBoost]. Speaker bleed below that is swallowed (no kick, no hold), so the game can't
  *   trigger itself, but a real loud shout during a sound effect still kicks.
+ * - Only a voice counts (`voiced`, from [VoicingDetector]). A loud sound that isn't a voice
+ *   (clap, knock, breath) gives no kick and no hold. It also leaves the kick armed, so a voice
+ *   that starts while the room is still loud kicks as soon as its pitch is heard. A voice stays
+ *   "heard" for [VOICE_HANGOVER_MS] after its pitch was last detected, so brief dropouts inside a
+ *   held "aaah" don't break the hold.
  */
 class VoiceController(
     var threshold: Float = DEFAULT_THRESHOLD,
@@ -32,14 +37,21 @@ class VoiceController(
 ) {
     private var armed = true
     private var lastKickMs = Long.MIN_VALUE / 2
+    private var lastVoicedMs = Long.MIN_VALUE / 2
 
     fun reset() {
         armed = true
         lastKickMs = Long.MIN_VALUE / 2
+        lastVoicedMs = Long.MIN_VALUE / 2
     }
 
-    /** [level] is the normalized loudness 0..1 (see [normalize]). */
-    fun update(level: Float, nowMs: Long, muteUntilMs: Long = 0L): SwimInput {
+    /**
+     * [level] is the normalized loudness 0..1 (see [normalize]). [voiced] says whether the mic
+     * currently hears a voice. Pass true to react to any loud sound.
+     */
+    fun update(level: Float, nowMs: Long, muteUntilMs: Long = 0L, voiced: Boolean = true): SwimInput {
+        if (voiced) lastVoicedMs = nowMs
+        val voiceHeard = nowMs - lastVoicedMs <= VOICE_HANGOVER_MS
         val t = threshold.coerceIn(0.05f, 0.95f)
         val release = t - hysteresis
         if (level < release) {
@@ -54,6 +66,9 @@ class VoiceController(
             armed = false
             return SwimInput.None
         }
+        // Loud, but not a voice: ignore it and stay armed.
+        if (!voiceHeard) return SwimInput.None
+
         var kick: Float? = null
         if (armed && nowMs - lastKickMs >= refractoryMs) {
             val over = ((level - t) / (1f - t)).coerceIn(0f, 1f)
@@ -66,6 +81,7 @@ class VoiceController(
 
     companion object {
         const val DEFAULT_THRESHOLD = 0.35f
+        const val VOICE_HANGOVER_MS = 120L
         /** Calibration must span at least this many dB, or quiet rooms get twitchy. */
         const val MIN_RANGE_DB = 12f
 
