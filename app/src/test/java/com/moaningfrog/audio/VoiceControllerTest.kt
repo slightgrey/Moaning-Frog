@@ -73,6 +73,21 @@ class VoiceControllerTest {
     }
 
     @Test
+    fun fastAhAhAhKicksEveryTimeEvenWithoutSilenceBetween() {
+        // A loud room: between syllables the level only dips to 0.45, far above the 0.21 release.
+        val vc = VoiceController(threshold = 0.31f)
+        val out = feed(vc, listOf(0f, 0.8f, 0.6f, 0.45f, 0.8f, 0.6f, 0.45f, 0.8f), stepMs = 80L)
+        assertEquals(3, out.count { it.kick != null })
+    }
+
+    @Test
+    fun heldSoundWithNaturalWobbleDoesNotKickAgain() {
+        val wobble = List(30) { if (it % 2 == 0) 0.74f else 0.64f }
+        val out = feed(VoiceController(threshold = 0.31f), listOf(0f) + wobble, stepMs = 40L)
+        assertEquals(1, out.count { it.kick != null })
+    }
+
+    @Test
     fun loudNoiseThatIsNotAVoiceDoesNothing() {
         val vc = VoiceController(threshold = 0.35f)
         val out = List(10) { i -> vc.update(0.8f, 1000L + i * 20, voiced = false) }

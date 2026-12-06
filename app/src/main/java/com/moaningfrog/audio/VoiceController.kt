@@ -16,13 +16,17 @@ data class SwimInput(
  * Turns mic loudness into swim input. Pure and testable: no Android imports.
  *
  * - A rising edge over [threshold] gives a kick. A louder sound gives a stronger kick.
- * - The level must drop below `threshold - hysteresis` before the next kick, so jitter
- *   around the threshold does not cause a burst of kicks.
+ * - Before the next kick, the kick must re-arm. That happens when the level drops below
+ *   `threshold - hysteresis` (a pause), or falls [REARM_DROP] below the peak since the last kick
+ *   (the dip between syllables of a fast "ah-ah-ah", which in a loud room never gets near
+ *   silence). Once re-armed, the level must rise [ONSET_RISE] above its lowest point to kick:
+ *   a new syllable, not jitter around the threshold.
  * - After a kick, a [refractoryMs] window blocks another one.
  * - While the sound stays above the threshold, [SwimInput.hold] gives a gentle lift.
  * - While the game's own sound effects play (`muteUntilMs`), the threshold is raised by
- *   [muteBoost]. Speaker bleed below that is swallowed (no kick, no hold), so the game can't
- *   trigger itself, but a real loud shout during a sound effect still kicks.
+ *   [muteBoost]. Speaker bleed below that is swallowed (no kick, no hold) and becomes the new
+ *   baseline, so the game can't trigger itself, but a voice that rises clearly over it still kicks.
+ *   With voice-only on, callers pass no mute at all: the pitch check already rejects the game's sounds.
  * - Only a voice counts (`voiced`, from [VoicingDetector]). A loud sound that isn't a voice
  *   (clap, knock, breath) gives no kick and no hold. It also leaves the kick armed, so a voice
  *   that starts while the room is still loud kicks as soon as its pitch is heard. A voice stays
@@ -38,11 +42,17 @@ class VoiceController(
     private var armed = true
     private var lastKickMs = Long.MIN_VALUE / 2
     private var lastVoicedMs = Long.MIN_VALUE / 2
+    /** Highest level since the last kick (while disarmed). */
+    private var peak = 0f
+    /** Lowest level since re-arming (while armed). */
+    private var valley = 0f
 
     fun reset() {
         armed = true
         lastKickMs = Long.MIN_VALUE / 2
         lastVoicedMs = Long.MIN_VALUE / 2
+        peak = 0f
+        valley = 0f
     }
 
     /**
@@ -54,26 +64,34 @@ class VoiceController(
         val voiceHeard = nowMs - lastVoicedMs <= VOICE_HANGOVER_MS
         val t = threshold.coerceIn(0.05f, 0.95f)
         val release = t - hysteresis
-        if (level < release) {
-            armed = true
-            return SwimInput.None
+
+        if (armed) {
+            valley = minOf(valley, level)
+        } else {
+            peak = maxOf(peak, level)
+            if (level < release || level <= peak - REARM_DROP) {
+                armed = true
+                valley = level
+            }
         }
         if (level < t) return SwimInput.None
 
         val muted = nowMs < muteUntilMs
         if (muted && level < minOf(t + muteBoost, 0.95f)) {
-            // Probably our own SFX through the speaker: swallow the edge, no kick, no hold.
-            armed = false
+            // Probably our own SFX through the speaker: no kick, no hold. Its level becomes the
+            // baseline, so it can't kick when the mute ends, but a voice rising over it can.
+            valley = maxOf(valley, level)
             return SwimInput.None
         }
         // Loud, but not a voice: ignore it and stay armed.
         if (!voiceHeard) return SwimInput.None
 
         var kick: Float? = null
-        if (armed && nowMs - lastKickMs >= refractoryMs) {
+        if (armed && level - valley >= ONSET_RISE && nowMs - lastKickMs >= refractoryMs) {
             val over = ((level - t) / (1f - t)).coerceIn(0f, 1f)
             kick = 1f + 0.5f * over
             armed = false
+            peak = level
             lastKickMs = nowMs
         }
         return SwimInput(kick = kick, hold = if (kick == null && !armed) level else 0f)
@@ -82,6 +100,10 @@ class VoiceController(
     companion object {
         const val DEFAULT_THRESHOLD = 0.35f
         const val VOICE_HANGOVER_MS = 120L
+        /** A dip this far below the peak re-arms the kick, without needing silence. */
+        const val REARM_DROP = 0.15f
+        /** Once re-armed, the level must rise this much above its lowest point to kick. */
+        const val ONSET_RISE = 0.08f
         /** Calibration must span at least this many dB, or quiet rooms get twitchy. */
         const val MIN_RANGE_DB = 12f
 
