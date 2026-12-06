@@ -46,6 +46,7 @@ fun SettingsScreen(
     profile: Profile,
     micAllowed: Boolean,
     onCalibrate: () -> Unit,
+    onVoiceLab: () -> Unit,
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -151,6 +152,7 @@ fun SettingsScreen(
                         onValueChangeFinished = { scope.launch { container.settings.setDebugStartLevel(startLevel.toInt()) } },
                     )
                 }
+                SoftButton("Debug: voice lab (record samples)", onClick = onVoiceLab)
             }
 
             // --- Reset

@@ -42,6 +42,7 @@ import com.moaningfrog.ui.LeaderboardScreen
 import com.moaningfrog.ui.MenuScreen
 import com.moaningfrog.ui.OnboardingScreen
 import com.moaningfrog.ui.SettingsScreen
+import com.moaningfrog.ui.VoiceLabScreen
 import com.moaningfrog.ui.TutorialScreen
 import com.moaningfrog.ui.MoaningFrogTheme
 import com.moaningfrog.ui.components.PondBackground
@@ -63,7 +64,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Onboarding, Menu, Calibrate, Tutorial, Game, Leaderboard, Settings, Credits }
+private enum class Screen { Onboarding, Menu, Calibrate, Tutorial, Game, Leaderboard, Settings, Credits, VoiceLab }
 
 private fun Context.micGranted() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -172,8 +173,10 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
                 calibrateReturnsTo = Screen.Settings
                 screen = Screen.Calibrate
             },
+            onVoiceLab = { screen = Screen.VoiceLab },
             onBack = { screen = Screen.Menu },
         )
+        Screen.VoiceLab -> VoiceLabScreen(micAllowed = micAllowed, onBack = { screen = Screen.Settings })
     }
 
     if (showDenied) {

@@ -54,7 +54,7 @@ class MicLevelMeter(private val context: Context) {
             if (minBuf <= 0) return@launch
             val record = try {
                 AudioRecord(
-                    pickSource(),
+                    audioSource(context),
                     SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
@@ -106,14 +106,14 @@ class MicLevelMeter(private val context: Context) {
         job = null
     }
 
-    /** UNPROCESSED where supported (no AGC/noise suppression), else VOICE_RECOGNITION. */
-    private fun pickSource(): Int {
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val unprocessed = am.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
-        return if (unprocessed) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.VOICE_RECOGNITION
-    }
-
     companion object {
+        /** UNPROCESSED where supported (no AGC/noise suppression), else VOICE_RECOGNITION. */
+        fun audioSource(context: Context): Int {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val unprocessed = am.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+            return if (unprocessed) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.VOICE_RECOGNITION
+        }
+
         const val SAMPLE_RATE = 44_100
         /** ~20 ms of audio per read. */
         const val CHUNK = 882
