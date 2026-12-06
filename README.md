@@ -11,11 +11,15 @@ A voice-controlled Android game. Your tadpole swims through a pond, and **your v
 Swim through the gaps between reeds, roots, rocks and weeds. Every 10 obstacles you reach a new level, and the pond scrolls faster. Whoever passes the most obstacles wins. Each player plays on their own phone, and the group shares a live online leaderboard.
 
 <p align="center">
-  <img src="screenshots/menu.png" width="19%" alt="Menu: Make some UNGOL to swim, with the skin picker">
-  <img src="screenshots/playing.png" width="19%" alt="Playing: the tadpole swims between a tree root and a rock">
-  <img src="screenshots/game-over.png" width="19%" alt="Game over card: 8 obstacles, level 1, best 20">
-  <img src="screenshots/leaderboard.png" width="19%" alt="Group leaderboard of the Friday Karaoke Crew with tadpole skins">
-  <img src="screenshots/tutorial.png" width="19%" alt="Tutorial: Say ah! A short sound is a swim kick">
+  <img src="screenshots/menu.png" width="24%" alt="Menu: Make some UNGOL to swim, with the skin picker">
+  <img src="screenshots/tutorial.png" width="24%" alt="Tutorial: Say ah! A short sound is a swim kick">
+  <img src="screenshots/playing.png" width="24%" alt="Playing: the tadpole swims between a tree root and a rock">
+  <img src="screenshots/game-over.png" width="24%" alt="Game over card: 8 obstacles, level 1, best 20">
+</p>
+<p align="center">
+  <img src="screenshots/leaderboard.png" width="24%" alt="Group leaderboard of the Friday Karaoke Crew with tadpole skins">
+  <img src="screenshots/settings.png" width="24%" alt="Settings: nickname, group code, voice sensitivity and Moan only">
+  <img src="screenshots/credits.png" width="24%" alt="Credits: the story behind the game, developer links and Check for updates">
 </p>
 
 Made for fun at parties and with friends: a short tutorial, tadpole skins to unlock, named groups, and group, weekly and global leaderboards. **Moan only** (on by default) lets only moans and hums kick; talking and laughing around the phone mostly don't.
