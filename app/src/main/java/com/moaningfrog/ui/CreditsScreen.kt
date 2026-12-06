@@ -30,6 +30,7 @@ import com.moaningfrog.BuildConfig
 import com.moaningfrog.R
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.ScreenScaffold
+import com.moaningfrog.ui.components.UpdateCard
 
 /** Credits shown from the menu. A link with a blank URL is hidden. */
 private object Credits {
@@ -71,6 +72,8 @@ fun CreditsScreen(onBack: () -> Unit) {
                 Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = PondLight)
             }
 
+            UpdateCard(showIdle = true)
+
             Panel {
                 Text(Credits.STORY, style = MaterialTheme.typography.bodyLarge, color = Color.White)
             }
@@ -100,7 +103,8 @@ fun CreditsScreen(onBack: () -> Unit) {
 
             Text(
                 "Your voice stays on your phone: the game only measures how loud it is and whether it's a " +
-                    "voice. Nothing is recorded or sent. The leaderboard keeps just your nickname and scores.",
+                    "voice. Nothing is recorded or sent. The leaderboard keeps just your nickname and scores, " +
+                    "and the game checks GitHub for updates.",
                 style = MaterialTheme.typography.bodySmall,
                 color = PondLight,
                 textAlign = TextAlign.Center,

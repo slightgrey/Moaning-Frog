@@ -17,8 +17,8 @@ data class Settings(
     val calibrated: Boolean = false,
     val noiseFloorDb: Float = -60f,
     val loudDb: Float = -20f,
-    /** 0..1, higher = smaller sounds trigger a kick. 0.90 felt right in phone testing. */
-    val sensitivity: Float = 0.90f,
+    /** 0..1, higher = smaller sounds trigger a kick. 0.61 is the owner's tuned value. */
+    val sensitivity: Float = 0.61f,
     /** Only a human voice kicks; claps, knocks and other noises are ignored. */
     val voiceOnly: Boolean = true,
     /** Strict: only moans ("ahh", humming) kick, each after a short pause; talking and laughing mostly don't. */

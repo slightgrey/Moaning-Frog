@@ -1,5 +1,7 @@
 # Moaning Frog
 
+**Download:** [latest APK](https://github.com/slightgrey/Moaning-Frog/releases/latest) · Android 8.0 or newer
+
 A voice-controlled Android game. Your tadpole swims through a pond, and **your voice is the controller**:
 
 - **Short sound ("ah!")**: a swim kick. Louder sounds kick harder.
@@ -7,6 +9,25 @@ A voice-controlled Android game. Your tadpole swims through a pond, and **your v
 - **Silence**: it sinks.
 
 Swim through the gaps between reeds, roots, rocks and weeds. Every 10 obstacles you reach a new level, and the pond scrolls faster. Whoever passes the most obstacles wins. Each player plays on their own phone, and the group shares a live online leaderboard.
+
+Made for fun at parties and with friends: a short tutorial, tadpole skins to unlock, named groups, and group, weekly and global leaderboards. **Moan only** (on by default) lets only moans and hums kick; talking and laughing around the phone mostly don't.
+
+## Share with the group
+
+1. Send the APK from the [latest release](https://github.com/slightgrey/Moaning-Frog/releases/latest) (`MoaningFrog-<version>.apk`) in your group chat, or share the link.
+2. Each friend opens it on their phone and allows **Install unknown apps** for the app they opened it from (Chrome, Messenger, Files…) when Android asks.
+3. In the game: pick a nickname, then **Join a group** with your group's code (Settings → Group → Share code).
+
+**Updates:** the game checks this repo's releases (at most every 12 hours, and from **Credits → Check for updates**). When there's a new version, the menu shows **Update**; one tap downloads it, checks it against GitHub's SHA-256 and installs it. Scores and settings are kept.
+
+### Publishing a release (maintainer)
+
+1. Raise `versionCode` and `versionName` in [app/build.gradle.kts](app/build.gradle.kts).
+2. `.\gradlew.bat assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
+3. Create a GitHub release tagged `v<versionName>` (e.g. `v1.1`) with the APK attached as `MoaningFrog-<versionName>.apk`:
+   `gh release create v1.1 "app/build/outputs/apk/release/app-release.apk#MoaningFrog-1.1.apk" --title "Moaning Frog 1.1" --notes "…"`
+
+Releases are signed with a private key that is not in this repo (`~/.keystores/moaning-frog.properties` → `moaning-frog.jks`; or `-PmoaningFrogSigning=path` / `MOANING_FROG_SIGNING`). **Back up the key**: phones only accept updates signed with the same key. Without the key, `assembleRelease` signs with the local debug key, which is fine for your own phone. Debug builds use the release key when it's there, so a debug build and a release can replace each other without uninstalling.
 
 ## Build and run
 

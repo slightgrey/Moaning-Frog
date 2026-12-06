@@ -34,6 +34,7 @@ import com.moaningfrog.ui.components.PondBackground
 import com.moaningfrog.ui.components.SoftButton
 import com.moaningfrog.ui.components.SkinPicker
 import com.moaningfrog.ui.components.SwimPrompt
+import com.moaningfrog.ui.components.UpdateCard
 import com.moaningfrog.ui.components.activeSkin
 import com.moaningfrog.game.Skin
 
@@ -86,6 +87,7 @@ fun MenuScreen(
                 )
                 SkinPicker(selected = skin, best = settings.highScore, clock = clock, onPick = onPickSkin)
             }
+            UpdateCard() // only shows when there's an update
             Spacer(Modifier.weight(1f))
             BigButton("Play", onPlay)
             SoftButton("Leaderboard", onLeaderboard)

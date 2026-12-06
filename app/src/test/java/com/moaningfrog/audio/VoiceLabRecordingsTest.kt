@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 /**
  * Replays the owner's voice lab recordings (app/src/test/resources/voicelab, git-ignored:
  * skipped where they're missing) through the game's mic pipeline, with their phone's calibration
- * and max sensitivity, and checks what "Moan only" lets through.
+ * and their tuned sensitivity (the default), and checks what "Moan only" lets through.
  */
 class VoiceLabRecordingsTest {
     private val dir = File("src/test/resources/voicelab")
@@ -27,7 +27,7 @@ class VoiceLabRecordingsTest {
         val floorDb = -31.7f
         val loudDb = -14.9f
         val voicing = VoicingDetector(MicLevelMeter.SAMPLE_RATE)
-        val vc = VoiceController(VoiceController.thresholdForSensitivity(1f)).apply {
+        val vc = VoiceController(VoiceController.thresholdForSensitivity(0.61f)).apply {
             voiceConfirmMs = VoiceController.VOICE_CONFIRM_MS
             this.moanOnly = moanOnly
         }

@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val container = (application as MoaningFrogApp).container
         setContent { MoaningFrogTheme { AppRoot(container) } }
+        com.moaningfrog.update.AppUpdater.checkIfDue(this) // at most every 12 h, silent when offline
         if (BuildConfig.DEBUG && intent.getBooleanExtra("sfx_probe", false)) {
             com.moaningfrog.audio.SfxProbe.run(this, lifecycleScope)
         }
