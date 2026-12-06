@@ -10,6 +10,14 @@ A voice-controlled Android game. Your tadpole swims through a pond, and **your v
 
 Swim through the gaps between reeds, roots, rocks and weeds. Every 10 obstacles you reach a new level, and the pond scrolls faster. Whoever passes the most obstacles wins. Each player plays on their own phone, and the group shares a live online leaderboard.
 
+<p align="center">
+  <img src="screenshots/menu.png" width="19%" alt="Menu: Make some UNGOL to swim, with the skin picker">
+  <img src="screenshots/playing.png" width="19%" alt="Playing: the tadpole swims between a tree root and a rock">
+  <img src="screenshots/game-over.png" width="19%" alt="Game over card: 8 obstacles, level 1, best 20">
+  <img src="screenshots/leaderboard.png" width="19%" alt="Group leaderboard of the Friday Karaoke Crew with tadpole skins">
+  <img src="screenshots/tutorial.png" width="19%" alt="Tutorial: Say ah! A short sound is a swim kick">
+</p>
+
 Made for fun at parties and with friends: a short tutorial, tadpole skins to unlock, named groups, and group, weekly and global leaderboards. **Moan only** (on by default) lets only moans and hums kick; talking and laughing around the phone mostly don't.
 
 ## Share with the group
@@ -40,6 +48,14 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 ```
 
 A real phone works best, because the game depends on the microphone. On the emulator, open **Extended controls → Microphone** and turn on *"Virtual microphone uses host audio input"*.
+
+**Screenshots without touching the phone** (debug builds only; Xiaomi phones block `adb shell input`, but `am start` works): open a screen directly, and let an autopilot play the game until a score, then sink to the game-over card. Taps also kick in debug builds, for emulators without a real microphone.
+
+```powershell
+adb shell am start -S -n com.moaningfrog/.MainActivity --es screen Leaderboard   # Menu, Settings, Tutorial, Credits…
+adb shell am start -S -n com.moaningfrog/.MainActivity --es screen Game --ei autopilot 8
+adb exec-out screencap -p > shot.png
+```
 
 Without Firebase set up, the game still works fully offline: you get local best scores and tap mode, and the leaderboard screen says the online leaderboard isn't set up yet.
 

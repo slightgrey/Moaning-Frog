@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val container = (application as MoaningFrogApp).container
+        DebugLaunch.read(intent)
         setContent { MoaningFrogTheme { AppRoot(container) } }
         com.moaningfrog.update.AppUpdater.checkIfDue(this) // at most every 12 h, silent when offline
         if (BuildConfig.DEBUG && intent.getBooleanExtra("sfx_probe", false)) {
@@ -65,7 +66,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Onboarding, Menu, Calibrate, Tutorial, Game, Leaderboard, Settings, Credits, VoiceLab }
+internal enum class Screen { Onboarding, Menu, Calibrate, Tutorial, Game, Leaderboard, Settings, Credits, VoiceLab }
 
 private fun Context.micGranted() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -86,7 +87,10 @@ private fun AppRoot(container: AppContainer) {
 @Composable
 private fun Navigation(container: AppContainer, settings: Settings, profile: Profile) {
     val context = LocalContext.current
-    var screen by rememberSaveable { mutableStateOf(if (profile.hasNickname) Screen.Menu else Screen.Onboarding) }
+    var screen by rememberSaveable {
+        val debugScreen = DebugLaunch.screen?.let { name -> Screen.entries.firstOrNull { it.name == name } }
+        mutableStateOf(debugScreen ?: if (profile.hasNickname) Screen.Menu else Screen.Onboarding)
+    }
     var calibrateReturnsTo by rememberSaveable { mutableStateOf(Screen.Game) }
     var micAllowed by remember { mutableStateOf(context.micGranted()) }
     var showDenied by remember { mutableStateOf(false) }

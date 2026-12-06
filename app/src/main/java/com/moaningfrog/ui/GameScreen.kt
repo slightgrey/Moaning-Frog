@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moaningfrog.AppContainer
 import com.moaningfrog.BuildConfig
+import com.moaningfrog.DebugLaunch
 import com.moaningfrog.audio.Sfx
 import com.moaningfrog.audio.SwimInput
 import com.moaningfrog.audio.VoiceController
@@ -95,7 +96,8 @@ fun GameScreen(
     BackHandler(onBack = onExit)
     val config = remember { GameConfig() }
     val useMic = micAllowed && !settings.tapMode
-    val tapAllowed = settings.tapMode || !micAllowed
+    // Debug builds also take taps alongside the mic: for emulators (no real mic) and screenshots.
+    val tapAllowed = settings.tapMode || !micAllowed || BuildConfig.DEBUG
     val startLevel = if (BuildConfig.DEBUG) settings.debugStartLevel else 1
     val skin = settings.activeSkin()
 
@@ -183,6 +185,9 @@ fun GameScreen(
                 if (pendingTap) {
                     pendingTap = false
                     pendingKick = 1.15f
+                }
+                if (DebugLaunch.autopilot > 0 && e.state.score < DebugLaunch.autopilot && autopilotKick(e, config)) {
+                    pendingKick = 1.1f
                 }
                 acc += frameDt
                 while (acc >= config.stepSeconds) {
@@ -339,4 +344,15 @@ private fun Stat(label: String, value: String) {
         Text(value, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
         Text(label, color = PondLight)
     }
+}
+
+/** Debug autopilot ([DebugLaunch]): kick when the tadpole has sunk below the next gap's middle. */
+private fun autopilotKick(e: GameEngine, config: GameConfig): Boolean {
+    val st = e.state
+    val t = st.tadpole
+    if (st.phase == Phase.Ready) return true
+    if (st.phase != Phase.Playing) return false
+    val next = st.obstacles.firstOrNull { it.x + config.obstacleWidth > t.x - config.tadpoleRadius }
+    val target = next?.gapCenter ?: (config.worldHeight * 0.45f)
+    return t.y > target + config.tadpoleRadius * 0.5f && t.vy > 0f
 }
