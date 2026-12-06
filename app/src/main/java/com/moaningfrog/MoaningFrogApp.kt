@@ -10,6 +10,7 @@ import com.moaningfrog.data.remote.AuthManager
 import com.moaningfrog.data.remote.GroupRepository
 import com.moaningfrog.data.remote.LeaderboardRepository
 import com.moaningfrog.data.remote.SubmitResult
+import com.moaningfrog.data.remote.WeekId
 import com.moaningfrog.ui.components.activeSkin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -30,16 +31,23 @@ class AppContainer(app: Application) {
     val online: Online? = createOnline(app)
 
     /**
-     * Pushes the local best to the boards, e.g. after joining a group or renaming,
-     * so the group sees scores made before joining.
+     * Pushes the local bests (all-time and this week's) to the boards, e.g. after joining a
+     * group or renaming, so the group sees scores made before joining.
      */
     fun syncLocalBest() {
         val online = online ?: return
         appScope.launch {
             val s = settings.current()
             val p = profile.current()
-            if (s.highScore > 0 && p.hasNickname) {
-                online.leaderboard.submitBest(p.nickname, p.groupCode.ifBlank { null }, s.highScore, s.highScoreLevel, s.activeSkin().id)
+            if (!p.hasNickname) return@launch
+            val group = p.groupCode.ifBlank { null }
+            val skin = s.activeSkin().id
+            if (s.highScore > 0) {
+                online.leaderboard.submit(p.nickname, group, s.highScore, s.highScoreLevel, skin, allTime = true, week = null)
+            }
+            val week = WeekId.current()
+            if (s.weekBestFor(week) > 0) {
+                online.leaderboard.submit(p.nickname, group, s.weekBest, s.weekBestLevel, skin, allTime = false, week = week)
             }
         }
     }
@@ -54,11 +62,14 @@ class AppContainer(app: Application) {
         }
     }
 
-    suspend fun submitRun(score: Int, level: Int): SubmitResult? {
+    /** Posts a run that was a new all-time best and/or a new best in leaderboard [week]. */
+    suspend fun submitRun(score: Int, level: Int, allTime: Boolean, week: Long?): SubmitResult? {
         val online = online ?: return null
         val p = profile.current()
-        if (!p.hasNickname) return null
-        return online.leaderboard.submitBest(p.nickname, p.groupCode.ifBlank { null }, score, level, settings.current().activeSkin().id)
+        if (!p.hasNickname || (!allTime && week == null)) return null
+        return online.leaderboard.submit(
+            p.nickname, p.groupCode.ifBlank { null }, score, level, settings.current().activeSkin().id, allTime, week,
+        )
     }
 
     private fun createOnline(app: Application): Online? {

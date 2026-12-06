@@ -1,4 +1,21 @@
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "scores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "groupCode", "order": "ASCENDING" },
+        { "fieldPath": "best", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "scores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "groupCode", "order": "ASCENDING" },
+        { "fieldPath": "best", "order": "ASCENDING" }
+      ]
+    }
+  ],
   "fieldOverrides": []
 }

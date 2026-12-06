@@ -131,3 +131,33 @@ describe("groups", () => {
     await assertFails(deleteDoc(doc(bob(), `groups/${GROUP}`)));
   });
 });
+
+describe("weekly scores", () => {
+  // Same numbering as WeekId.kt: weeks start Monday 00:00 UTC.
+  const thisWeek = Math.floor((Math.floor(Date.now() / 86400000) + 3) / 7);
+  const weekly = (week, uid = "alice") => `weeklyScores/${week}/scores/${uid}`;
+
+  test("a player can post this week's best", async () => {
+    await assertSucceeds(setDoc(doc(alice(), weekly(thisWeek)), globalScore(7, { skin: "leaf" })));
+    await assertSucceeds(getDoc(doc(bob(), weekly(thisWeek))));
+  });
+
+  test("past and future weeks are closed", async () => {
+    await assertFails(setDoc(doc(alice(), weekly(thisWeek - 1)), globalScore(7)));
+    await assertFails(setDoc(doc(alice(), weekly(thisWeek + 1)), globalScore(7)));
+    await assertFails(setDoc(doc(alice(), weekly("this-week")), globalScore(7)));
+  });
+
+  test("the weekly best can't go down and can't be posted for someone else", async () => {
+    await assertSucceeds(setDoc(doc(alice(), weekly(thisWeek)), globalScore(20)));
+    await assertFails(setDoc(doc(alice(), weekly(thisWeek)), globalScore(5)));
+    await assertSucceeds(setDoc(doc(alice(), weekly(thisWeek)), globalScore(20, { groupCode: "" })));
+    await assertFails(setDoc(doc(alice(), weekly(thisWeek, "bob")), globalScore(99)));
+    await assertFails(deleteDoc(doc(alice(), weekly(thisWeek))));
+  });
+
+  test("weekly scores need a group code field and nothing extra", async () => {
+    await assertFails(setDoc(doc(alice(), weekly(thisWeek)), score(7)));
+    await assertFails(setDoc(doc(alice(), weekly(thisWeek)), globalScore(7, { admin: true })));
+  });
+});

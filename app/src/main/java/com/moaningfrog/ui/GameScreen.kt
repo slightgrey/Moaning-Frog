@@ -52,6 +52,7 @@ import com.moaningfrog.audio.VoiceController
 import com.moaningfrog.data.Profile
 import com.moaningfrog.data.Settings
 import com.moaningfrog.data.remote.SubmitResult
+import com.moaningfrog.data.remote.WeekId
 import com.moaningfrog.game.DifficultyCurve
 import com.moaningfrog.game.GameConfig
 import com.moaningfrog.game.GameEngine
@@ -75,6 +76,8 @@ private data class RunResult(
     val level: Int,
     val best: Int,
     val newBest: Boolean,
+    /** Beat this week's best (shown when it isn't also an all-time best). */
+    val newWeekBest: Boolean,
     val online: String?,
     /** Skins this run's new best unlocked. */
     val unlocked: List<Skin> = emptyList(),
@@ -135,16 +138,19 @@ fun GameScreen(
             val newBest = container.settings.recordRun(runScore, runLevel)
             val best = maxOf(previousBest, runScore)
             val debugRun = startLevel > 1
-            val submit = newBest && !debugRun && container.online != null
+            // Debug runs (starting past level 1) never count for the week.
+            val week = WeekId.current()
+            val newWeekBest = !debugRun && container.settings.recordWeekRun(runScore, runLevel, week)
+            val submit = (newBest || newWeekBest) && !debugRun && container.online != null
             val unlocked = if (newBest) Skin.newlyUnlocked(previousBest, runScore) else emptyList()
-            result = RunResult(runScore, runLevel, best, newBest, if (submit) "Saving to leaderboard…" else null, unlocked)
+            result = RunResult(runScore, runLevel, best, newBest, newWeekBest, if (submit) "Saving to leaderboard…" else null, unlocked)
             if (submit) {
-                val text = when (val r = container.submitRun(runScore, runLevel)) {
-                    is SubmitResult.Synced -> buildString {
-                        append("New best on the leaderboard!")
-                        if (r.groupRank != null && profile.hasGroup) append(" #${r.groupRank} in ${profile.groupCode}")
-                        if (r.globalRank != null) append(" · #${r.globalRank} worldwide")
-                    }
+                val text = when (val r = container.submitRun(runScore, runLevel, allTime = newBest, week = week.takeIf { newWeekBest })) {
+                    is SubmitResult.Synced -> listOfNotNull(
+                        r.groupRank?.takeIf { profile.hasGroup }?.let { "#$it in ${profile.groupLabel}" },
+                        r.weekRank?.let { "#$it this week" },
+                        r.globalRank?.let { "#$it worldwide" },
+                    ).joinToString(" · ").ifEmpty { "Saved to the leaderboard" }
                     SubmitResult.SavedOffline -> "Saved offline – will sync when you're back online"
                     SubmitResult.NotSignedIn -> "Couldn't reach the leaderboard – your best is saved on this phone"
                     null -> null
@@ -301,6 +307,8 @@ private fun GameOverPanel(
         }
         if (result.newBest) {
             Text("New personal best!", color = Sun, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        } else if (result.newWeekBest) {
+            Text("Your best this week!", color = Sun, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
         for (skin in result.unlocked) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

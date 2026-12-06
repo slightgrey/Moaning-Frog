@@ -1,5 +1,9 @@
 package com.moaningfrog.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import com.moaningfrog.data.remote.WeekId
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,22 +55,44 @@ fun LeaderboardScreen(online: Online?, profile: Profile, settings: Settings, onB
             }
             return@ScreenScaffold
         }
+        // Tabs: 0 = my group (all-time), 1 = this week, 2 = global (all-time).
         var tab by rememberSaveable { mutableIntStateOf(if (profile.hasGroup) 0 else 1) }
         PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Color.White) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = {
                 Text(if (profile.hasGroup) profile.groupLabel else "Group", maxLines = 1, overflow = TextOverflow.Ellipsis)
             })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Global") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("This week", maxLines = 1) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Global") })
         }
         if (tab == 0 && !profile.hasGroup) {
             Panel { Text("You're not in a group yet. Create or join one in Settings.", color = Color.White) }
             return@ScreenScaffold
         }
-        val flow = remember(tab, profile.groupCode) {
-            if (tab == 0) online.leaderboard.observeGroup(profile.groupCode) else online.leaderboard.observeGlobal()
+        // Ticks once a minute: the reset countdown, and a new board when the week rolls over.
+        val now by produceState(System.currentTimeMillis()) {
+            while (true) {
+                delay(60_000)
+                value = System.currentTimeMillis()
+            }
+        }
+        val week = WeekId.of(now)
+        if (tab == 1) {
+            Text(
+                (if (profile.hasGroup) "${profile.groupLabel} · " else "Everyone · ") + WeekId.resetsIn(now),
+                color = PondLight,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+        }
+        val flow = remember(tab, profile.groupCode, week) {
+            when (tab) {
+                0 -> online.leaderboard.observeGroup(profile.groupCode)
+                1 -> online.leaderboard.observeWeekly(week, profile.groupCode.ifBlank { null })
+                else -> online.leaderboard.observeGlobal()
+            }
         }
         val board by flow.collectAsState(initial = null)
-        BoardList(board, showGroup = tab == 1)
+        BoardList(board, showGroup = tab == 2 || (tab == 1 && !profile.hasGroup))
     }
 }
 

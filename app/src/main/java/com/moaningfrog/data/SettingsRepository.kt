@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -29,7 +30,14 @@ data class Settings(
     val tapMode: Boolean = false,
     /** Debug builds only: start runs at this level. */
     val debugStartLevel: Int = 1,
-)
+    /** Best run in leaderboard week [weekBestId] ([com.moaningfrog.data.remote.WeekId]). */
+    val weekBest: Int = 0,
+    val weekBestLevel: Int = 1,
+    val weekBestId: Long = -1,
+) {
+    /** This week's best, or 0 once the week is over. */
+    fun weekBestFor(week: Long): Int = if (weekBestId == week) weekBest else 0
+}
 
 class SettingsRepository(private val context: Context) {
     private object Keys {
@@ -45,6 +53,9 @@ class SettingsRepository(private val context: Context) {
         val tutorialDone = booleanPreferencesKey("tutorial_done")
         val skinId = stringPreferencesKey("skin_id")
         val debugStartLevel = intPreferencesKey("debug_start_level")
+        val weekBest = intPreferencesKey("week_best")
+        val weekBestLevel = intPreferencesKey("week_best_level")
+        val weekBestId = longPreferencesKey("week_best_id")
     }
 
     val settings: Flow<Settings> = context.prefs.data.map { p ->
@@ -62,6 +73,9 @@ class SettingsRepository(private val context: Context) {
             tutorialDone = p[Keys.tutorialDone] ?: d.tutorialDone,
             skinId = p[Keys.skinId] ?: d.skinId,
             debugStartLevel = p[Keys.debugStartLevel] ?: d.debugStartLevel,
+            weekBest = p[Keys.weekBest] ?: d.weekBest,
+            weekBestLevel = p[Keys.weekBestLevel] ?: d.weekBestLevel,
+            weekBestId = p[Keys.weekBestId] ?: d.weekBestId,
         )
     }
 
@@ -74,6 +88,21 @@ class SettingsRepository(private val context: Context) {
             if (score > (p[Keys.highScore] ?: 0)) {
                 p[Keys.highScore] = score
                 p[Keys.highScoreLevel] = level
+                improved = true
+            }
+        }
+        return improved
+    }
+
+    /** Saves the run if it beats this week's best. Returns true when it was a new weekly best. */
+    suspend fun recordWeekRun(score: Int, level: Int, week: Long): Boolean {
+        var improved = false
+        context.prefs.edit { p ->
+            val current = if (p[Keys.weekBestId] == week) p[Keys.weekBest] ?: 0 else 0
+            if (score > current) {
+                p[Keys.weekBest] = score
+                p[Keys.weekBestLevel] = level
+                p[Keys.weekBestId] = week
                 improved = true
             }
         }
