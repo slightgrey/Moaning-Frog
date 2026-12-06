@@ -26,9 +26,10 @@ data class SwimInput(
  */
 class VoiceController(
     var threshold: Float = DEFAULT_THRESHOLD,
-    val hysteresis: Float = 0.10f,
-    val refractoryMs: Long = 150L,
-    val muteBoost: Float = 0.30f,
+    val hysteresis: Float = 0.15f,
+    val refractoryMs: Long = 220L,
+    /** The phone's speaker sits next to its mic, so only a near-full shout overrides the mute. */
+    val muteBoost: Float = 0.50f,
 ) {
     private var armed = true
     private var lastKickMs = Long.MIN_VALUE / 2
@@ -75,8 +76,8 @@ class VoiceController(
             return ((db - floorDb) / range).coerceIn(0f, 1f)
         }
 
-        /** Slider 0..1 (higher = more sensitive) to threshold 0.15..0.70. */
+        /** Slider 0..1 (higher = more sensitive) to threshold 0.25..0.80. The default 0.65 gives about 0.44. */
         fun thresholdForSensitivity(sensitivity: Float): Float =
-            0.70f - 0.55f * sensitivity.coerceIn(0f, 1f)
+            0.80f - 0.55f * sensitivity.coerceIn(0f, 1f)
     }
 }

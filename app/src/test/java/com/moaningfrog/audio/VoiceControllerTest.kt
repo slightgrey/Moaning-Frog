@@ -83,8 +83,8 @@ class VoiceControllerTest {
 
     @Test
     fun sensitivitySliderMapsToThreshold() {
-        assertEquals(0.70f, VoiceController.thresholdForSensitivity(0f), 0.0001f)
-        assertEquals(0.15f, VoiceController.thresholdForSensitivity(1f), 0.0001f)
+        assertEquals(0.80f, VoiceController.thresholdForSensitivity(0f), 0.0001f)
+        assertEquals(0.25f, VoiceController.thresholdForSensitivity(1f), 0.0001f)
         assertTrue(VoiceController.thresholdForSensitivity(0.8f) < VoiceController.thresholdForSensitivity(0.2f))
     }
 }

@@ -15,13 +15,13 @@ data class GameConfig(
     val hitboxScale: Float = 0.82f,
 
     /** "Sink" gravity: lighter than air, the pond feels floaty. */
-    val sinkGravity: Float = 1500f,
+    val sinkGravity: Float = 1100f,
     /** Linear water drag on vertical speed, per second. */
     val drag: Float = 0.9f,
-    val maxSinkSpeed: Float = 700f,
+    val maxSinkSpeed: Float = 550f,
     val maxRiseSpeed: Float = 900f,
-    /** A swim kick sets vy to -kickImpulse * strength (strength is 1.0..1.5). */
-    val kickImpulse: Float = 500f,
+    /** A swim kick sets vy to -kickImpulse * strength (strength is 1.0..1.5). Lowered with gravity so a kick rises about as high as before. */
+    val kickImpulse: Float = 440f,
     /** Holding a sound adds upward acceleration of this fraction of gravity. */
     val holdLiftFraction: Float = 0.35f,
 

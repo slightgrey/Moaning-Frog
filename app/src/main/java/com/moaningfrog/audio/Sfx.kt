@@ -26,8 +26,9 @@ class Sfx {
     private val tracks = HashMap<Sound, Pair<AudioTrack, Int>>()
 
     init {
-        add(Sound.Blip, sweep(500.0, 950.0, 0.06, 0.35))
-        add(Sound.Plink, plink(1320.0, 0.10, 0.30))
+        // Blip and Plink play constantly during a run, so they're kept quiet to limit speaker bleed.
+        add(Sound.Blip, sweep(500.0, 950.0, 0.06, 0.20))
+        add(Sound.Plink, plink(1320.0, 0.10, 0.20))
         add(Sound.Chime, chime(doubleArrayOf(880.0, 1174.7, 1568.0), 0.40, 0.30))
         add(Sound.Bonk, sweep(220.0, 80.0, 0.20, 0.45, square = true))
     }
@@ -110,7 +111,11 @@ class Sfx {
 
     companion object {
         const val RATE = 22_050
-        /** Extra time after a sound ends, for room echo to fade. */
-        const val GUARD_MS = 120L
+        /**
+         * Extra mute time after a sound's length. It covers the speaker's output delay (often
+         * 100–200 ms on phones), the mic meter's slow release, and room echo. At 120 ms the
+         * blip reached the mic after the mute ended and kicked again: a feedback loop.
+         */
+        const val GUARD_MS = 320L
     }
 }
