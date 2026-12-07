@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.moaningfrog.AppContainer
 import com.moaningfrog.BuildConfig
@@ -71,32 +72,6 @@ fun SettingsScreen(
                         container.syncLocalBest() // refresh the name on the boards
                     }
                 })
-            }
-
-            // --- Group
-            if (online != null) {
-                var picking by remember { mutableStateOf(false) }
-                if (profile.hasGroup && !picking) {
-                    Panel {
-                        Text("Group", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                        Text(profile.groupLabel, style = MaterialTheme.typography.headlineMedium, color = Sun)
-                        if (profile.groupName.isNotBlank()) Text("Code: ${profile.groupCode}", color = Color.White)
-                        ShareCodeButton(profile.groupCode, profile.groupName)
-                        SoftButton("Change group", onClick = { picking = true })
-                        SoftButton("Leave group", onClick = { scope.launch { container.profile.setGroup("") } })
-                    }
-                } else {
-                    GroupPicker(online) { code, groupName, _ ->
-                        scope.launch {
-                            container.profile.setGroup(code, groupName)
-                            container.syncLocalBest()
-                            picking = false
-                        }
-                    }
-                    if (picking) TextButton(onClick = { picking = false }) { Text("Cancel", color = Color.White) }
-                }
-            } else {
-                Panel { Text("Online leaderboard not set up in this build.", color = PondLight) }
             }
 
             // --- Voice
@@ -185,9 +160,9 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun ToggleRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Color.White, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }

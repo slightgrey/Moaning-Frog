@@ -38,6 +38,8 @@ import com.moaningfrog.data.Settings
 import com.moaningfrog.ui.CalibrationScreen
 import com.moaningfrog.ui.CreditsScreen
 import com.moaningfrog.ui.GameScreen
+import com.moaningfrog.ui.GroupDetailScreen
+import com.moaningfrog.ui.GroupsScreen
 import com.moaningfrog.ui.LeaderboardScreen
 import com.moaningfrog.ui.MenuScreen
 import com.moaningfrog.ui.OnboardingScreen
@@ -66,7 +68,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal enum class Screen { Onboarding, Menu, Calibrate, Tutorial, Game, Leaderboard, Settings, Credits, VoiceLab }
+internal enum class Screen { Onboarding, Menu, Calibrate, Tutorial, Game, Leaderboard, Groups, GroupDetail, Settings, Credits, VoiceLab }
 
 private fun Context.micGranted() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -92,6 +94,8 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
         mutableStateOf(debugScreen ?: if (profile.hasNickname) Screen.Menu else Screen.Onboarding)
     }
     var calibrateReturnsTo by rememberSaveable { mutableStateOf(Screen.Game) }
+    var openGroup by rememberSaveable { mutableStateOf("") } // the group shown on GroupDetail
+    var playGroup by rememberSaveable { mutableStateOf("") } // the group the next run is for; "" = the world
     var micAllowed by remember { mutableStateOf(context.micGranted()) }
     var showDenied by remember { mutableStateOf(false) }
 
@@ -125,7 +129,7 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
     }
 
     if (screen != Screen.Menu && screen != Screen.Onboarding) {
-        BackHandler { screen = Screen.Menu }
+        BackHandler { screen = if (screen == Screen.GroupDetail) Screen.Groups else Screen.Menu }
     }
 
     when (screen) {
@@ -134,9 +138,16 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             settings = settings,
             profile = profile,
             onlineAvailable = container.online != null,
-            onPlay = { play() },
-            onPractice = { play(practice = true) },
+            onPlay = {
+                playGroup = ""
+                play()
+            },
+            onPractice = {
+                playGroup = ""
+                play(practice = true)
+            },
             onLeaderboard = { screen = Screen.Leaderboard },
+            onGroups = { screen = Screen.Groups },
             onSettings = { screen = Screen.Settings },
             onCredits = { screen = Screen.Credits },
             onPickSkin = { skin ->
@@ -157,8 +168,16 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             settings = settings,
             profile = profile,
             micAllowed = micAllowed,
+            group = profile.group(playGroup),
             onExit = { screen = Screen.Menu },
-            onLeaderboard = { screen = Screen.Leaderboard },
+            onLeaderboard = {
+                if (profile.group(playGroup) != null) {
+                    openGroup = playGroup
+                    screen = Screen.GroupDetail
+                } else {
+                    screen = Screen.Leaderboard
+                }
+            },
         )
         Screen.Tutorial -> TutorialScreen(
             settings = settings,
@@ -167,7 +186,26 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             onPlay = { screen = Screen.Game },
             onExit = { screen = Screen.Menu },
         )
-        Screen.Leaderboard -> LeaderboardScreen(container.online, profile, settings, onBack = { screen = Screen.Menu })
+        Screen.Leaderboard -> LeaderboardScreen(container.online, settings, onBack = { screen = Screen.Menu })
+        Screen.Groups -> GroupsScreen(
+            container,
+            profile,
+            onOpen = { code ->
+                openGroup = code
+                screen = Screen.GroupDetail
+            },
+            onBack = { screen = Screen.Menu },
+        )
+        Screen.GroupDetail -> GroupDetailScreen(
+            container,
+            profile,
+            openGroup,
+            onPlay = { code ->
+                playGroup = code
+                play()
+            },
+            onBack = { screen = Screen.Groups },
+        )
         Screen.Credits -> CreditsScreen(onBack = { screen = Screen.Menu })
         Screen.Settings -> SettingsScreen(
             container = container,

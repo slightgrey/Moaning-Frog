@@ -46,6 +46,7 @@ fun MenuScreen(
     onPlay: () -> Unit,
     onPractice: () -> Unit,
     onLeaderboard: () -> Unit,
+    onGroups: () -> Unit,
     onSettings: () -> Unit,
     onCredits: () -> Unit,
     onPickSkin: (Skin) -> Unit,
@@ -80,8 +81,9 @@ fun MenuScreen(
                 Text(
                     when {
                         !onlineAvailable -> "Online leaderboard not set up yet"
-                        profile.hasGroup -> "Group: ${profile.groupLabel}"
-                        else -> "No group yet – join one in Settings"
+                        profile.groups.size == 1 -> "Group: ${profile.groups[0].label}"
+                        profile.hasGroup -> "Groups: " + profile.groups.joinToString(", ") { it.label }
+                        else -> "No group yet – tap Groups to join one"
                     },
                     color = PondLight,
                 )
@@ -90,7 +92,14 @@ fun MenuScreen(
             UpdateCard() // only shows when there's an update
             Spacer(Modifier.weight(1f))
             BigButton("Play", onPlay)
-            SoftButton("Leaderboard", onLeaderboard)
+            if (onlineAvailable) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SoftButton("Groups", onGroups, Modifier.weight(1f))
+                    SoftButton("Leaderboard", onLeaderboard, Modifier.weight(1f))
+                }
+            } else {
+                SoftButton("Leaderboard", onLeaderboard)
+            }
             SoftButton("Settings", onSettings)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onPractice) { Text("How to play", color = Color.White) }

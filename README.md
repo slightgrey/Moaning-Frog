@@ -22,7 +22,7 @@ Swim through the gaps between reeds, roots, rocks and weeds. Every 10 obstacles 
   <img src="screenshots/credits.png" width="24%" alt="Credits: the story behind the game, developer links and Check for updates">
 </p>
 
-Made for fun at parties and with friends: a short tutorial, tadpole skins to unlock, named groups, and group, weekly and global leaderboards. **Moan only** (on by default) lets only moans and hums kick; talking, single words and laughing around the phone mostly don't. It learns how high you talk during voice calibration.
+Made for fun at parties and with friends: a short tutorial, tadpole skins to unlock, named groups (private if you like), and group, weekly and global leaderboards. **Moan only** (on by default) lets only moans and hums kick; talking, single words and laughing around the phone mostly don't. It learns how high you talk during voice calibration.
 
 ## Share with the group
 
@@ -82,9 +82,13 @@ The free Spark plan is more than enough for a group.
 
 ### How groups work
 
-- On first launch, each player picks a **nickname**. They then either **create a group**, which gets a 6-character code such as `RBBT42` that they share with the button, or **join** one with a code.
-- The leaderboard has **Group** and **Global** tabs. Both update live while people play.
-- A score is uploaded only when it beats your own best. When a phone is offline, the score is saved and syncs later.
+- On first launch, each player picks a **nickname**. They can then **create a group**, which gets a 6-character code such as `RBBT42` to share, or **join** one with a code. A player can be in several groups; they're all on the **Groups** screen (home screen button).
+- **Play** on the home screen counts for the world boards: **This week** and **Global** (the Leaderboard screen).
+- **Play on this group** on a group's page counts for that group only: its **Top players** and **This week** boards. A group's **Players** tab lists everyone in it; in a public group it also shows where each player stands worldwide.
+- The group code is the key: anyone who has it can join. Codes never appear on the world boards, and nobody can list the groups.
+- A **private group** (a switch when creating it; its creator can change it later on the group's page) is for its members only: nobody without the code can see its players or scores.
+- **Leave group** (top of a group's page) takes your scores off its boards.
+- Your personal best and skin unlocks count every run, wherever you play. A score is uploaded only when it beats your best on that board. When a phone is offline, the score is saved and syncs later.
 
 ### Test the security rules
 

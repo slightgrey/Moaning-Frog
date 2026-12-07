@@ -11,7 +11,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -21,17 +20,22 @@ data class LeaderboardEntry(
     val nickname: String,
     val best: Int,
     val level: Int,
-    val groupCode: String? = null,
     /** The player's tadpole look ([com.moaningfrog.game.Skin] id); null on older scores. */
     val skin: String? = null,
 )
+
+/** A player's rank on the Global and This week boards; null where they have no score there. */
+data class WorldStanding(val global: Int?, val week: Int?)
 
 /** null = loading; otherwise the top entries plus my own entry (which may be outside the top). */
 data class Board(val top: List<LeaderboardEntry>, val me: LeaderboardEntry?, val error: String? = null)
 
 sealed interface SubmitResult {
-    /** On the server. Ranks are null when they weren't posted or couldn't be counted. */
-    data class Synced(val groupRank: Int?, val globalRank: Int?, val weekRank: Int? = null) : SubmitResult
+    /**
+     * On the server. Ranks on the boards just posted to (the world's, or one group's): all-time
+     * and this week. Null when not posted or not counted.
+     */
+    data class Synced(val allTimeRank: Int?, val weekRank: Int?) : SubmitResult
     /** Queued in Firestore's offline cache; it syncs when the phone is back online. */
     data object SavedOffline : SubmitResult
     data object NotSignedIn : SubmitResult
@@ -39,52 +43,52 @@ sealed interface SubmitResult {
 
 class LeaderboardRepository(private val db: FirebaseFirestore, private val auth: AuthManager) {
 
-    private fun groupScores(code: String) =
-        db.collection(GroupRepository.GROUPS).document(code).collection(SCORES)
+    private fun group(code: String) = db.collection(GroupRepository.GROUPS).document(code)
+
+    private fun groupScores(code: String) = group(code).collection(SCORES)
+
+    private fun groupWeekly(code: String, week: Long) =
+        group(code).collection(WEEKLY).document(week.toString()).collection(SCORES)
 
     private val globalScores get() = db.collection(GLOBAL_SCORES)
 
     private fun weeklyScores(week: Long) = db.collection(WEEKLY_SCORES).document(week.toString()).collection(SCORES)
 
-    /** This week's board: just the group's players when [groupCode] is set, else everyone. */
-    private fun weeklyBoard(week: Long, groupCode: String?): Query =
-        if (groupCode.isNullOrBlank()) weeklyScores(week) else weeklyScores(week).whereEqualTo("groupCode", groupCode)
+    /** Posts a home run to the world boards: Global when [allTime], This week when [week] is set. */
+    suspend fun submitWorld(nickname: String, score: Int, level: Int, skin: String, allTime: Boolean, week: Long?): SubmitResult =
+        submit(nickname, score, level, skin, globalScores.takeIf { allTime }, week?.let { weeklyScores(it) })
+
+    /** Posts a run played on group [code] to that group's boards only. */
+    suspend fun submitGroup(code: String, nickname: String, score: Int, level: Int, skin: String, allTime: Boolean, week: Long?): SubmitResult =
+        submit(nickname, score, level, skin, groupScores(code).takeIf { allTime }, week?.let { groupWeekly(code, it) })
 
     /**
-     * Posts a run. [allTime]: it's the player's best ever, for the group and global boards.
-     * [week]: it's their best in that leaderboard week. Each board keeps one doc per player
-     * holding their best; a doc is only written when the score beats it (or matches it, to
-     * refresh a changed nickname or group). Never blocks the game on the network.
+     * Posts a run to an [allTime] board and/or a [weekly] board. Each board keeps one doc per
+     * player holding their best; a doc is only written when the score beats it (or matches it,
+     * to refresh a changed nickname or skin). Never blocks the game on the network.
      */
-    suspend fun submit(
+    private suspend fun submit(
         nickname: String,
-        groupCode: String?,
         score: Int,
         level: Int,
         skin: String,
-        allTime: Boolean,
-        week: Long?,
+        allTime: CollectionReference?,
+        weekly: CollectionReference?,
     ): SubmitResult {
         val uid = auth.ensureSignedIn() ?: return SubmitResult.NotSignedIn
-        val targets = buildList {
-            if (allTime) {
-                if (!groupCode.isNullOrBlank()) add(groupScores(groupCode).document(uid) to false)
-                add(globalScores.document(uid) to true)
-            }
-            if (week != null) add(weeklyScores(week).document(uid) to true)
-        }
-        val writes = targets.mapNotNull { (ref, tagged) ->
+        val writes = listOfNotNull(allTime, weekly).mapNotNull { board ->
+            val ref = board.document(uid)
             val stored = storedBest(ref)
             if (stored != null && score < stored) return@mapNotNull null
-            val data = hashMapOf<String, Any>(
-                "nickname" to nickname,
-                "best" to score,
-                "level" to level,
-                "updatedAt" to FieldValue.serverTimestamp(),
-                "skin" to skin,
+            ref.set(
+                hashMapOf<String, Any>(
+                    "nickname" to nickname,
+                    "best" to score,
+                    "level" to level,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                    "skin" to skin,
+                ),
             )
-            if (tagged) data["groupCode"] = groupCode ?: ""
-            ref.set(data)
         }
         // Firestore applies the writes locally at once and queues them while offline.
         val synced = withTimeoutOrNull(SYNC_TIMEOUT_MS) {
@@ -92,22 +96,54 @@ class LeaderboardRepository(private val db: FirebaseFirestore, private val auth:
         } ?: false
         if (!synced) return SubmitResult.SavedOffline
         return coroutineScope {
-            val groupRank = async { if (!allTime || groupCode.isNullOrBlank()) null else rankOf(groupScores(groupCode), score) }
-            val globalRank = async { if (!allTime) null else rankOf(globalScores, score) }
-            val weekRank = async { if (week == null) null else rankOf(weeklyBoard(week, groupCode), score) }
-            val (g, gl, w) = listOf(groupRank, globalRank, weekRank).awaitAll()
-            SubmitResult.Synced(g, gl, w)
+            val allTimeRank = async { allTime?.let { rankOf(it, score) } }
+            val weekRank = async { weekly?.let { rankOf(it, score) } }
+            SubmitResult.Synced(allTimeRank.await(), weekRank.await())
         }
     }
 
-    fun observeGroup(code: String, limit: Long = TOP_N): Flow<Board> =
-        groupScores(code).let { observe(it, it, null, limit) }
+    /** My entries on group [code]'s boards (all-time, [week]) as (best, level) pairs; null where none or unreadable. */
+    suspend fun ownGroupBests(code: String, week: Long): Pair<Pair<Int, Int>?, Pair<Int, Int>?> {
+        val uid = auth.ensureSignedIn() ?: return null to null
+        suspend fun read(board: CollectionReference): Pair<Int, Int>? = withTimeoutOrNull(3_000) {
+            runCatching {
+                val d = board.document(uid).get().await()
+                d.getLong("best")?.toInt()?.let { it to (d.getLong("level")?.toInt() ?: 1) }
+            }.getOrNull()
+        }
+        return read(groupScores(code)) to read(groupWeekly(code, week))
+    }
 
-    fun observeGlobal(limit: Long = TOP_N): Flow<Board> = observe(globalScores, globalScores, null, limit)
+    /** Takes this player's entries off group [code]'s boards (all-time and [week]): leaving it. */
+    suspend fun leaveGroup(code: String, week: Long) {
+        val uid = auth.ensureSignedIn() ?: return
+        // Deletes are queued while offline and go through later.
+        withTimeoutOrNull(SYNC_TIMEOUT_MS) {
+            runCatching {
+                listOf(groupScores(code).document(uid).delete(), groupWeekly(code, week).document(uid).delete()).forEach { it.await() }
+            }
+        }
+    }
 
-    /** This week's best runs: the group's when [groupCode] is set, else everyone's. */
-    fun observeWeekly(week: Long, groupCode: String?, limit: Long = TOP_N): Flow<Board> =
-        observe(weeklyBoard(week, groupCode), weeklyScores(week), groupCode?.ifBlank { null }, limit)
+    /** Where player [uid] stands on the world boards: all-time and in [week]. Null where they have no score. */
+    suspend fun worldStanding(uid: String, week: Long): WorldStanding = coroutineScope {
+        suspend fun rankIn(board: CollectionReference): Int? {
+            val best = storedBest(board.document(uid)) ?: return null
+            return rankOf(board, best)
+        }
+        val global = async { rankIn(globalScores) }
+        val weekly = async { rankIn(weeklyScores(week)) }
+        WorldStanding(global.await(), weekly.await())
+    }
+
+    fun observeGroup(code: String, limit: Long = TOP_N): Flow<Board> = observe(groupScores(code), limit)
+
+    fun observeGroupWeekly(code: String, week: Long, limit: Long = TOP_N): Flow<Board> = observe(groupWeekly(code, week), limit)
+
+    fun observeGlobal(limit: Long = TOP_N): Flow<Board> = observe(globalScores, limit)
+
+    /** This week's best runs, everyone's. */
+    fun observeWeekly(week: Long, limit: Long = TOP_N): Flow<Board> = observe(weeklyScores(week), limit)
 
     private suspend fun storedBest(ref: DocumentReference): Int? =
         withTimeoutOrNull(3_000) { runCatching { ref.get().await().getLong("best")?.toInt() }.getOrNull() }
@@ -119,11 +155,8 @@ class LeaderboardRepository(private val db: FirebaseFirestore, private val auth:
             }.getOrNull()
         }
 
-    /**
-     * Live top-N list of [board] plus my own row from [docs], updated in real time as the group
-     * plays. With [groupCode], my row only counts if it's tagged with that group.
-     */
-    private fun observe(board: Query, docs: CollectionReference, groupCode: String?, limit: Long): Flow<Board> = callbackFlow {
+    /** Live top-N list of [board] plus my own row, updated in real time as the group plays. */
+    private fun observe(board: CollectionReference, limit: Long): Flow<Board> = callbackFlow {
         val uid = auth.ensureSignedIn()
         if (uid == null) {
             trySend(Board(emptyList(), null, error = "Can't reach the server. Check your connection."))
@@ -152,23 +185,20 @@ class LeaderboardRepository(private val db: FirebaseFirestore, private val auth:
                         nickname = d.getString("nickname") ?: "?",
                         best = d.getLong("best")?.toInt() ?: 0,
                         level = d.getLong("level")?.toInt() ?: 1,
-                        groupCode = d.getString("groupCode"),
                         skin = d.getString("skin"),
                     )
                 }
                 gotTop = true
                 emit()
             }
-        val meReg = docs.document(uid).addSnapshotListener { d, _ ->
-            val inBoard = groupCode == null || d?.getString("groupCode") == groupCode
-            mine = if (d != null && d.exists() && inBoard) {
+        val meReg = board.document(uid).addSnapshotListener { d, _ ->
+            mine = if (d != null && d.exists()) {
                 LeaderboardEntry(
                     rank = 0, // filled in below when outside the top list
                     uid = uid,
                     nickname = d.getString("nickname") ?: "?",
                     best = d.getLong("best")?.toInt() ?: 0,
                     level = d.getLong("level")?.toInt() ?: 1,
-                    groupCode = d.getString("groupCode"),
                     skin = d.getString("skin"),
                 )
             } else null
@@ -193,6 +223,7 @@ class LeaderboardRepository(private val db: FirebaseFirestore, private val auth:
         const val SCORES = "scores"
         const val GLOBAL_SCORES = "globalScores"
         const val WEEKLY_SCORES = "weeklyScores"
+        const val WEEKLY = "weekly"
         const val TOP_N = 50L
         const val SYNC_TIMEOUT_MS = 5_000L
     }

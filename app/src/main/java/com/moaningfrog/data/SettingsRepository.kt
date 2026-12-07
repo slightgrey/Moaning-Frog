@@ -12,8 +12,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 data class Settings(
+    /** Personal best of any run, home or group: the menu's "Best" and skin unlocks. */
     val highScore: Int = 0,
     val highScoreLevel: Int = 1,
+    /** Best run started from the home screen: what's on the Global board. */
+    val worldBest: Int = 0,
+    val worldBestLevel: Int = 1,
+    /** Best runs played on each group, for that group's boards only. */
+    val groupBests: List<GroupBest> = emptyList(),
     val calibrated: Boolean = false,
     val noiseFloorDb: Float = -60f,
     val loudDb: Float = -20f,
@@ -34,13 +40,15 @@ data class Settings(
     val tapMode: Boolean = false,
     /** Debug builds only: start runs at this level. */
     val debugStartLevel: Int = 1,
-    /** Best run in leaderboard week [weekBestId] ([com.moaningfrog.data.remote.WeekId]). */
+    /** Best home run in leaderboard week [weekBestId] ([com.moaningfrog.data.remote.WeekId]): the This week board. */
     val weekBest: Int = 0,
     val weekBestLevel: Int = 1,
     val weekBestId: Long = -1,
 ) {
     /** This week's best, or 0 once the week is over. */
     fun weekBestFor(week: Long): Int = if (weekBestId == week) weekBest else 0
+
+    fun groupBest(code: String): GroupBest = groupBests.firstOrNull { it.code == code } ?: GroupBest(code)
 
     /** Moan-only implies voice-only. */
     val voiceRequired: Boolean get() = moanOnly || voiceOnly
@@ -50,6 +58,9 @@ class SettingsRepository(private val context: Context) {
     private object Keys {
         val highScore = intPreferencesKey("high_score")
         val highScoreLevel = intPreferencesKey("high_score_level")
+        val worldBest = intPreferencesKey("world_best")
+        val worldBestLevel = intPreferencesKey("world_best_level")
+        val groupBests = stringPreferencesKey("group_bests")
         val calibrated = booleanPreferencesKey("calibrated")
         val noiseFloorDb = floatPreferencesKey("noise_floor_db")
         val loudDb = floatPreferencesKey("loud_db")
@@ -72,6 +83,10 @@ class SettingsRepository(private val context: Context) {
         Settings(
             highScore = p[Keys.highScore] ?: d.highScore,
             highScoreLevel = p[Keys.highScoreLevel] ?: d.highScoreLevel,
+            // Before 1.2 every run went worldwide, so the old best is the world best.
+            worldBest = p[Keys.worldBest] ?: p[Keys.highScore] ?: d.worldBest,
+            worldBestLevel = p[Keys.worldBestLevel] ?: p[Keys.highScoreLevel] ?: d.worldBestLevel,
+            groupBests = GroupBests.decode(p[Keys.groupBests]),
             calibrated = p[Keys.calibrated] ?: d.calibrated,
             noiseFloorDb = p[Keys.noiseFloorDb] ?: d.noiseFloorDb,
             loudDb = p[Keys.loudDb] ?: d.loudDb,
@@ -105,7 +120,40 @@ class SettingsRepository(private val context: Context) {
         return improved
     }
 
-    /** Saves the run if it beats this week's best. Returns true when it was a new weekly best. */
+    /** Saves a home run if it beats the world best. Returns true when it was a new world best. */
+    suspend fun recordWorldRun(score: Int, level: Int): Boolean {
+        var improved = false
+        context.prefs.edit { p ->
+            if (score > (p[Keys.worldBest] ?: p[Keys.highScore] ?: 0)) {
+                p[Keys.worldBest] = score
+                p[Keys.worldBestLevel] = level
+                improved = true
+            }
+        }
+        return improved
+    }
+
+    /** Saves a run played on group [code]; [week] is null when it can't count for the week. */
+    suspend fun recordGroupRun(code: String, score: Int, level: Int, week: Long?): GroupRunResult {
+        var result = GroupRunResult(emptyList(), newBest = false, newWeekBest = false)
+        context.prefs.edit { p ->
+            result = GroupBests.record(GroupBests.decode(p[Keys.groupBests]), code, score, level, week)
+            p[Keys.groupBests] = GroupBests.encode(result.bests)
+        }
+        return result
+    }
+
+    /** Raises group [code]'s local bests to what its boards already hold. */
+    suspend fun raiseGroupBest(code: String, best: Int?, level: Int?, weekBest: Int?, weekLevel: Int?, week: Long) =
+        context.prefs.edit { p ->
+            p[Keys.groupBests] = GroupBests.encode(GroupBests.raise(GroupBests.decode(p[Keys.groupBests]), code, best, level, weekBest, weekLevel, week))
+        }
+
+    suspend fun forgetGroup(code: String) = context.prefs.edit { p ->
+        p[Keys.groupBests] = GroupBests.encode(GroupBests.remove(GroupBests.decode(p[Keys.groupBests]), code))
+    }
+
+    /** Saves a home run if it beats this week's best. Returns true when it was a new weekly best. */
     suspend fun recordWeekRun(score: Int, level: Int, week: Long): Boolean {
         var improved = false
         context.prefs.edit { p ->
@@ -141,5 +189,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun resetHighScore() = context.prefs.edit {
         it.remove(Keys.highScore)
         it.remove(Keys.highScoreLevel)
+        it.remove(Keys.worldBest)
+        it.remove(Keys.worldBestLevel)
     }
 }

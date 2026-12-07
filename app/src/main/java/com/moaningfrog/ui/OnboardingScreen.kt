@@ -62,12 +62,11 @@ fun OnboardingScreen(container: AppContainer, profile: Profile, onFinished: () -
                 BigButton("Let's swim!", onFinished)
             }
             online != null -> {
-                GroupPicker(online) { code, groupName, isNew ->
+                GroupPicker(online, ProfileRepository.cleanNickname(name)) { group, isNew ->
                     scope.launch {
-                        container.profile.setGroup(code, groupName)
-                        container.syncLocalBest()
+                        container.addGroup(group)
                         // A new group: show its code so it can be shared. A joined group: go play.
-                        if (isNew) created = code to groupName else onFinished()
+                        if (isNew) created = group.code to group.name else onFinished()
                     }
                 }
                 BigButton("Skip – play solo for now", onFinished)

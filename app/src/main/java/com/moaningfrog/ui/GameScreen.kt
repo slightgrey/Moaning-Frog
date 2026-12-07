@@ -52,6 +52,7 @@ import com.moaningfrog.audio.SwimInput
 import com.moaningfrog.audio.VoiceController
 import com.moaningfrog.data.Profile
 import com.moaningfrog.data.Settings
+import com.moaningfrog.data.remote.GroupInfo
 import com.moaningfrog.data.remote.SubmitResult
 import com.moaningfrog.data.remote.WeekId
 import com.moaningfrog.game.DifficultyCurve
@@ -76,10 +77,15 @@ private data class RunResult(
     val score: Int,
     val level: Int,
     val best: Int,
+    /** A new personal best (any run, home or group). */
     val newBest: Boolean,
-    /** Beat this week's best (shown when it isn't also an all-time best). */
+    /** Beat the board's all-time best: the world's for a home run, the group's for a group run. */
+    val newBoardBest: Boolean,
+    /** Beat this week's best on that board. */
     val newWeekBest: Boolean,
     val online: String?,
+    /** The group this run was played on; null for a home (world) run. */
+    val group: String? = null,
     /** Skins this run's new best unlocked. */
     val unlocked: List<Skin> = emptyList(),
 )
@@ -90,6 +96,8 @@ fun GameScreen(
     settings: Settings,
     profile: Profile,
     micAllowed: Boolean,
+    /** Played on this group: the run counts for its boards only. Null: a home run, for the world boards. */
+    group: GroupInfo?,
     onExit: () -> Unit,
     onLeaderboard: () -> Unit,
 ) {
@@ -138,23 +146,31 @@ fun GameScreen(
 
     fun onRunEnded(runScore: Int, runLevel: Int) {
         scope.launch {
-            val previousBest = container.settings.current().highScore
-            val newBest = container.settings.recordRun(runScore, runLevel)
+            val settingsRepo = container.settings
+            val previousBest = settingsRepo.current().highScore
+            val newBest = settingsRepo.recordRun(runScore, runLevel) // personal best + skins: every run
             val best = maxOf(previousBest, runScore)
+            // Debug runs (starting past level 1) never count on a board.
             val debugRun = startLevel > 1
-            // Debug runs (starting past level 1) never count for the week.
             val week = WeekId.current()
-            val newWeekBest = !debugRun && container.settings.recordWeekRun(runScore, runLevel, week)
-            val submit = (newBest || newWeekBest) && !debugRun && container.online != null
+            val (boardBest, weekBest) = when {
+                debugRun -> false to false
+                group != null -> settingsRepo.recordGroupRun(group.code, runScore, runLevel, week).let { it.newBest to it.newWeekBest }
+                else -> settingsRepo.recordWorldRun(runScore, runLevel) to settingsRepo.recordWeekRun(runScore, runLevel, week)
+            }
+            val submit = (boardBest || weekBest) && container.online != null
             val unlocked = if (newBest) Skin.newlyUnlocked(previousBest, runScore) else emptyList()
-            result = RunResult(runScore, runLevel, best, newBest, newWeekBest, if (submit) "Saving to leaderboard…" else null, unlocked)
+            val saving = if (group != null) "Saving to ${group.label}…" else "Saving to leaderboard…"
+            result = RunResult(runScore, runLevel, best, newBest, boardBest, weekBest, if (submit) saving else null, group?.label, unlocked)
             if (submit) {
-                val text = when (val r = container.submitRun(runScore, runLevel, allTime = newBest, week = week.takeIf { newWeekBest })) {
-                    is SubmitResult.Synced -> listOfNotNull(
-                        r.groupRank?.takeIf { profile.hasGroup }?.let { "#$it in ${profile.groupLabel}" },
-                        r.weekRank?.let { "#$it this week" },
-                        r.globalRank?.let { "#$it worldwide" },
-                    ).joinToString(" · ").ifEmpty { "Saved to the leaderboard" }
+                val text = when (val r = container.submitRun(runScore, runLevel, allTime = boardBest, week = week.takeIf { weekBest }, groupCode = group?.code)) {
+                    is SubmitResult.Synced -> if (group != null) {
+                        listOfNotNull(r.allTimeRank?.let { "#$it in ${group.label}" }, r.weekRank?.let { "#$it this week" })
+                            .joinToString(" · ").ifEmpty { "Saved to ${group.label}" }
+                    } else {
+                        listOfNotNull(r.weekRank?.let { "#$it this week" }, r.allTimeRank?.let { "#$it worldwide" })
+                            .joinToString(" · ").ifEmpty { "Saved to the leaderboard" }
+                    }
                     SubmitResult.SavedOffline -> "Saved offline – will sync when you're back online"
                     SubmitResult.NotSignedIn -> "Couldn't reach the leaderboard – your best is saved on this phone"
                     null -> null
@@ -308,16 +324,21 @@ private fun GameOverPanel(
 ) {
     Panel(modifier.background(PondDeep.copy(alpha = 0.6f), RoundedCornerShape(24.dp))) {
         Text("Game over", style = MaterialTheme.typography.displayMedium, color = Color.White, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        result.group?.let {
+            Text("Playing for $it", color = PondLight, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Stat("Obstacles", "${result.score}")
             Stat("Level", "${result.level}")
             Stat("Best", "${result.best}")
         }
-        if (result.newBest) {
-            Text("New personal best!", color = Sun, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        } else if (result.newWeekBest) {
-            Text("Your best this week!", color = Sun, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        val cheer = when {
+            result.newBest -> "New personal best!"
+            result.newBoardBest && result.group != null -> "Your best in ${result.group}!"
+            result.newWeekBest -> "Your best this week!"
+            else -> null
         }
+        cheer?.let { Text(it, color = Sun, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
         for (skin in result.unlocked) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 SkinIcon(skin, 44.dp)
@@ -334,7 +355,7 @@ private fun GameOverPanel(
         if (voiceRetry) {
             Text("…or just make a sound", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
-        SoftButton("Leaderboard", onLeaderboard)
+        SoftButton(if (result.group != null) "Group board" else "Leaderboard", onLeaderboard)
         SoftButton("Menu", onMenu)
     }
 }

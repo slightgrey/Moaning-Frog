@@ -2,10 +2,17 @@ rules_version = '2';
 
 // Moaning Frog leaderboard rules.
 //
-// groups/{code}               created once, then read-only
-// groups/{code}/scores/{uid}  one doc per player per group: their best run (+ optional skin)
-// globalScores/{uid}          one doc per player: their best run
-// weeklyScores/{week}/scores/{uid}  best run this week; {week} = Monday-based UTC week number
+// groups/{code}                   name + creator; only the creator can change it, and only
+//                                 its 'private' flag. Fetched by code, never listed.
+// groups/{code}/members/{uid}     a player in the group (nickname); a player can be in many groups
+// groups/{code}/scores/{uid}      the group's all-time board: one best run per player
+// groups/{code}/weekly/{week}/scores/{uid}  the group's board for one week
+// globalScores/{uid}              world board: one best run per player, no group info
+// weeklyScores/{week}/scores/{uid}  world board for one week; {week} = Monday-based UTC week number
+//
+// The group code is the key: whoever has it can join. A private group's players and boards are
+// readable only by its members. World boards never name a group. Leaving a group takes the
+// player's own entries off its boards.
 //
 // Players sign in anonymously. Each player writes only their own score docs, and a
 // score can never go down. Scores are computed on the phone, so a determined cheater
@@ -34,11 +41,41 @@ service cloud.firestore {
       return request.resource.data.best >= resource.data.best;
     }
 
-    // A score with the player's current group code ('' for none).
-    function validTaggedScore(d) {
+    function validNickname(n) {
+      return n is string && n.size() >= 2 && n.size() <= 16;
+    }
+
+    // A score on a group board.
+    function validGroupScore(d) {
+      return d.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'skin']) && validScore(d);
+    }
+
+    // A score on a world board. It never names a group; app 1.1 and older send an empty groupCode.
+    function validWorldScore(d) {
       return d.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'groupCode', 'skin'])
         && validScore(d)
-        && d.groupCode is string && d.groupCode.size() <= 6;
+        && (!('groupCode' in d) || d.groupCode == '');
+    }
+
+    function groupPath(code) {
+      return /databases/$(database)/documents/groups/$(code);
+    }
+
+    function isPrivate(code) {
+      return get(groupPath(code)).data.get('private', false) == true;
+    }
+
+    function isMember(code) {
+      return exists(/databases/$(database)/documents/groups/$(code)/members/$(request.auth.uid));
+    }
+
+    // Anyone with the code can see a normal group; only members can see a private one.
+    function canSeeGroup(code) {
+      return signedIn() && exists(groupPath(code)) && (!isPrivate(code) || isMember(code));
+    }
+
+    function canPostToGroup(code, uid) {
+      return isOwner(uid) && exists(groupPath(code)) && (!isPrivate(code) || isMember(code));
     }
 
     // Week number since the epoch, weeks starting Monday 00:00 UTC (1970-01-01 was a Thursday).
@@ -49,41 +86,66 @@ service cloud.firestore {
     }
 
     match /groups/{code} {
-      allow read: if signedIn();
+      // Only by code: nobody can list the groups.
+      allow get: if signedIn();
+      allow list: if false;
       allow create: if signedIn()
         && code.matches('^[A-HJ-NP-Z2-9]{6}$')
-        && request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdAt', 'private'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
+        && request.resource.data.createdAt == request.time
+        && (!('private' in request.resource.data) || request.resource.data.private is bool);
+      // The creator can make the group private or normal again; nothing else changes.
+      allow update: if signedIn()
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['private'])
+        && request.resource.data.private is bool;
+      allow delete: if false;
 
-      match /scores/{uid} {
-        allow read: if signedIn();
+      match /members/{uid} {
+        allow get: if isOwner(uid) || canSeeGroup(code);
+        allow list: if canSeeGroup(code);
         allow create: if isOwner(uid)
-          && exists(/databases/$(database)/documents/groups/$(code))
-          && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'skin'])
-          && validScore(request.resource.data);
+          && exists(groupPath(code))
+          && request.resource.data.keys().hasOnly(['joinedAt', 'nickname'])
+          && request.resource.data.joinedAt == request.time
+          && validNickname(request.resource.data.nickname);
+        // A renamed player refreshes their nickname; nothing else changes.
         allow update: if isOwner(uid)
-          && request.resource.data.keys().hasOnly(['nickname', 'best', 'level', 'updatedAt', 'skin'])
-          && validScore(request.resource.data)
-          && notLower();
-        allow delete: if false;
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname'])
+          && validNickname(request.resource.data.nickname);
+        allow delete: if isOwner(uid);
+      }
+
+      // A player may delete their own entry: that's leaving the group.
+      match /scores/{uid} {
+        allow read: if canSeeGroup(code);
+        allow create: if canPostToGroup(code, uid) && validGroupScore(request.resource.data);
+        allow update: if canPostToGroup(code, uid) && validGroupScore(request.resource.data) && notLower();
+        allow delete: if isOwner(uid);
+      }
+
+      match /weekly/{week}/scores/{uid} {
+        allow read: if canSeeGroup(code);
+        allow create: if canPostToGroup(code, uid) && isThisWeek(week) && validGroupScore(request.resource.data);
+        allow update: if canPostToGroup(code, uid) && isThisWeek(week) && validGroupScore(request.resource.data) && notLower();
+        allow delete: if isOwner(uid);
       }
     }
 
     match /globalScores/{uid} {
       allow read: if signedIn();
-      allow create: if isOwner(uid) && validTaggedScore(request.resource.data);
-      allow update: if isOwner(uid) && validTaggedScore(request.resource.data) && notLower();
+      allow create: if isOwner(uid) && validWorldScore(request.resource.data);
+      allow update: if isOwner(uid) && validWorldScore(request.resource.data) && notLower();
       allow delete: if false;
     }
 
     match /weeklyScores/{week}/scores/{uid} {
       allow read: if signedIn();
-      allow create: if isOwner(uid) && isThisWeek(week) && validTaggedScore(request.resource.data);
-      allow update: if isOwner(uid) && isThisWeek(week) && validTaggedScore(request.resource.data) && notLower();
+      allow create: if isOwner(uid) && isThisWeek(week) && validWorldScore(request.resource.data);
+      allow update: if isOwner(uid) && isThisWeek(week) && validWorldScore(request.resource.data) && notLower();
       allow delete: if false;
     }
 

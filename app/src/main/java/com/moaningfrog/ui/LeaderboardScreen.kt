@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.moaningfrog.Online
-import com.moaningfrog.data.Profile
 import com.moaningfrog.data.Settings
 import com.moaningfrog.data.remote.Board
 import com.moaningfrog.data.remote.LeaderboardEntry
@@ -45,7 +44,7 @@ import com.moaningfrog.ui.components.SkinIcon
 import com.moaningfrog.game.Skin
 
 @Composable
-fun LeaderboardScreen(online: Online?, profile: Profile, settings: Settings, onBack: () -> Unit) {
+fun LeaderboardScreen(online: Online?, settings: Settings, onBack: () -> Unit) {
     ScreenScaffold(title = "Leaderboard", onBack = onBack) {
         if (online == null) {
             Panel {
@@ -55,49 +54,43 @@ fun LeaderboardScreen(online: Online?, profile: Profile, settings: Settings, onB
             }
             return@ScreenScaffold
         }
-        // Tabs: 0 = my group (all-time), 1 = this week, 2 = global (all-time).
-        var tab by rememberSaveable { mutableIntStateOf(if (profile.hasGroup) 0 else 1) }
+        // Tabs: 0 = this week, 1 = global (all-time). Group boards live on each group's page.
+        var tab by rememberSaveable { mutableIntStateOf(0) }
         PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Color.White) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = {
-                Text(if (profile.hasGroup) profile.groupLabel else "Group", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("This week", maxLines = 1) })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Global") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This week", maxLines = 1) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Global") })
         }
-        if (tab == 0 && !profile.hasGroup) {
-            Panel { Text("You're not in a group yet. Create or join one in Settings.", color = Color.White) }
-            return@ScreenScaffold
-        }
-        // Ticks once a minute: the reset countdown, and a new board when the week rolls over.
-        val now by produceState(System.currentTimeMillis()) {
-            while (true) {
-                delay(60_000)
-                value = System.currentTimeMillis()
-            }
-        }
+        val now = rememberMinuteClock()
         val week = WeekId.of(now)
-        if (tab == 1) {
-            Text(
-                (if (profile.hasGroup) "${profile.groupLabel} · " else "Everyone · ") + WeekId.resetsIn(now),
-                color = PondLight,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
-        }
-        val flow = remember(tab, profile.groupCode, week) {
-            when (tab) {
-                0 -> online.leaderboard.observeGroup(profile.groupCode)
-                1 -> online.leaderboard.observeWeekly(week, profile.groupCode.ifBlank { null })
-                else -> online.leaderboard.observeGlobal()
-            }
+        if (tab == 0) WeekResetLine("Everyone", now)
+        val flow = remember(tab, week) {
+            if (tab == 0) online.leaderboard.observeWeekly(week) else online.leaderboard.observeGlobal()
         }
         val board by flow.collectAsState(initial = null)
-        BoardList(board, showGroup = tab == 2 || (tab == 1 && !profile.hasGroup))
+        BoardList(board)
     }
 }
 
+/** Ticks once a minute: the weekly reset countdown, and a new board when the week rolls over. */
 @Composable
-private fun BoardList(board: Board?, showGroup: Boolean) {
+fun rememberMinuteClock(): Long {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(60_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
+@Composable
+fun WeekResetLine(who: String, now: Long) {
+    Text("$who · " + WeekId.resetsIn(now), color = PondLight, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+}
+
+/** A board's top list, with my own row pinned below when I'm outside it. [extra]: an optional second line per player. */
+@Composable
+fun BoardList(board: Board?, extra: (LeaderboardEntry) -> String? = { null }) {
     when {
         board == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         board.error != null && board.top.isEmpty() -> Panel { Text(board.error, color = Sun) }
@@ -105,19 +98,19 @@ private fun BoardList(board: Board?, showGroup: Boolean) {
         else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val me = board.me
             LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(board.top, key = { it.uid }) { EntryRow(it, isMe = it.uid == me?.uid, showGroup) }
+                items(board.top, key = { it.uid }) { EntryRow(it, isMe = it.uid == me?.uid, extra(it)) }
             }
             // Pin my own row when I'm outside the top list.
             if (me != null && board.top.none { it.uid == me.uid }) {
                 Text("…", color = Color.White, modifier = Modifier.fillMaxWidth().padding(start = 12.dp))
-                EntryRow(me, isMe = true, showGroup)
+                EntryRow(me, isMe = true, extra(me))
             }
         }
     }
 }
 
 @Composable
-private fun EntryRow(entry: LeaderboardEntry, isMe: Boolean, showGroup: Boolean) {
+private fun EntryRow(entry: LeaderboardEntry, isMe: Boolean, extra: String?) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -130,8 +123,8 @@ private fun EntryRow(entry: LeaderboardEntry, isMe: Boolean, showGroup: Boolean)
         SkinIcon(Skin.byId(entry.skin), 40.dp, Modifier.padding(end = 8.dp))
         Column(Modifier.weight(1f)) {
             Text(entry.nickname + if (isMe) " (you)" else "", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = "Level ${entry.level}" + if (showGroup && !entry.groupCode.isNullOrBlank()) " · ${entry.groupCode}" else ""
-            Text(sub, color = PondLight, style = MaterialTheme.typography.bodyMedium)
+            Text("Level ${entry.level}", color = PondLight, style = MaterialTheme.typography.bodyMedium)
+            extra?.let { Text(it, color = Sun, style = MaterialTheme.typography.bodyMedium) }
         }
         Text("${entry.best}", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
     }
