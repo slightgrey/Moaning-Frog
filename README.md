@@ -13,8 +13,8 @@ Swim through the gaps between reeds, roots, rocks and weeds. Every 10 obstacles 
 <p align="center">
   <img src="screenshots/menu.png" width="24%" alt="Menu: Make some UNGOL to swim, the skin picker, and Play, Groups and Leaderboard buttons">
   <img src="screenshots/tutorial.png" width="24%" alt="Tutorial: Say ah! A short sound is a swim kick">
-  <img src="screenshots/playing.png" width="24%" alt="Playing: the tadpole swims between a tree root and a rock">
-  <img src="screenshots/game-over.png" width="24%" alt="Game over card: 8 obstacles, level 1, best 20">
+  <img src="screenshots/playing.png" width="24%" alt="Playing: the tadpole swims between tree roots, a rock and kelp">
+  <img src="screenshots/game-over.png" width="24%" alt="Game over card: 8 obstacles, level 1, best 12">
 </p>
 <p align="center">
   <img src="screenshots/groups.png" width="24%" alt="Groups: the groups you made and joined with Public and Private badges, plus join and start a group">
