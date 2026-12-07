@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,9 +70,7 @@ fun OnboardingScreen(container: AppContainer, profile: Profile, onFinished: () -
                         if (isNew) created = code to groupName else onFinished()
                     }
                 }
-                TextButton(onClick = onFinished, modifier = Modifier.fillMaxWidth()) {
-                    Text("Skip – play solo for now", color = Color.White)
-                }
+                BigButton("Skip – play solo for now", onFinished)
             }
         }
     }
