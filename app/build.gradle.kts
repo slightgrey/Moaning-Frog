@@ -37,8 +37,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // -P overrides are for testing updates.
-        versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 4
-        versionName = (findProperty("appVersionName") as String?) ?: "1.2"
+        versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 5
+        versionName = (findProperty("appVersionName") as String?) ?: "1.3"
         buildConfigField("boolean", "HAS_FIREBASE", hasFirebaseConfig.toString())
     }
 
