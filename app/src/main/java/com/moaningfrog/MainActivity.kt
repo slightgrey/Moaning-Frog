@@ -83,7 +83,8 @@ private fun AppRoot(container: AppContainer) {
         PondBackground { }
         return
     }
-    Navigation(container, s, p)
+    // Debug screenshots can show demo groups instead of the phone's own.
+    Navigation(container, s, DebugLaunch.groups?.let { p.copy(groups = it) } ?: p)
 }
 
 @Composable
@@ -94,7 +95,7 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
         mutableStateOf(debugScreen ?: if (profile.hasNickname) Screen.Menu else Screen.Onboarding)
     }
     var calibrateReturnsTo by rememberSaveable { mutableStateOf(Screen.Game) }
-    var openGroup by rememberSaveable { mutableStateOf("") } // the group shown on GroupDetail
+    var openGroup by rememberSaveable { mutableStateOf(DebugLaunch.group ?: "") } // the group shown on GroupDetail
     var playGroup by rememberSaveable { mutableStateOf("") } // the group the next run is for; "" = the world
     var micAllowed by remember { mutableStateOf(context.micGranted()) }
     var showDenied by remember { mutableStateOf(false) }

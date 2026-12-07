@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.moaningfrog.AppContainer
 import com.moaningfrog.BuildConfig
+import com.moaningfrog.DebugLaunch
 import com.moaningfrog.audio.VoiceController
 import com.moaningfrog.data.Profile
 import com.moaningfrog.data.ProfileRepository
@@ -122,7 +123,7 @@ fun SettingsScreen(
             }
 
             // --- Debug: jump straight to a faster level to test the speed-up.
-            if (BuildConfig.DEBUG) {
+            if (BuildConfig.DEBUG && !DebugLaunch.screenshot) {
                 var startLevel by remember(settings.debugStartLevel) { mutableFloatStateOf(settings.debugStartLevel.toFloat()) }
                 Panel {
                     Text("Debug: start at level ${startLevel.toInt()}", style = MaterialTheme.typography.titleMedium, color = Color.White)
