@@ -3,6 +3,8 @@ package com.moaningfrog.ui
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,9 +37,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
@@ -63,6 +69,7 @@ import com.moaningfrog.game.GameRenderer.drawPond
 import com.moaningfrog.game.Phase
 import com.moaningfrog.game.Skin
 import com.moaningfrog.ui.components.BigButton
+import com.moaningfrog.ui.components.ExtrudedText
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.SkinIcon
 import com.moaningfrog.ui.components.SoftButton
@@ -248,7 +255,8 @@ fun GameScreen(
                 detectTapGestures { if (tapAllowed) pendingTap = true }
             },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        // Its own layer: redrawing the pond every frame then leaves the HUD above it alone.
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             if (frame < 0L) return@Canvas // reading frame redraws every display frame
             engine?.let { drawPond(it.state, config, volume, skin) }
         }
@@ -256,19 +264,17 @@ fun GameScreen(
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
             // HUD: level and speed (left), score (center), voice meter (right).
             Column(Modifier.align(Alignment.TopStart).padding(16.dp)) {
-                Text("Level $level", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text("Level $level", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(shadow = HudShadow))
                 Text(
                     "Speed ×" + "%.2f".format(DifficultyCurve.speedMultiplier(level)),
                     color = Sun,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(shadow = HudShadow),
                 )
             }
-            Text(
+            ExtrudedText(
                 "$score",
+                TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Black),
                 Modifier.align(Alignment.TopCenter).padding(top = 28.dp),
-                color = Color.White,
-                fontSize = 64.sp,
-                fontWeight = FontWeight.Black,
             )
             if (useMic) {
                 VolumeMeter(
@@ -288,9 +294,15 @@ fun GameScreen(
                 enter = fadeIn() + scaleIn(initialScale = 0.6f),
                 exit = fadeOut(),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Level $bannerLevel!", color = Sun, fontSize = 48.sp, fontWeight = FontWeight.Black)
-                    Text("Faster!", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                // Tips back from leaning away as it pops in.
+                val tilt = remember { Animatable(55f) }
+                LaunchedEffect(Unit) { tilt.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
+                Column(
+                    Modifier.graphicsLayer { rotationX = tilt.value; cameraDistance = 12f * density },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ExtrudedText("Level $bannerLevel!", TextStyle(fontSize = 48.sp, fontWeight = FontWeight.Black), color = Sun, depthColor = SunDeep)
+                    Text("Faster!", color = Color.White, style = MaterialTheme.typography.titleLarge.copy(shadow = HudShadow))
                 }
             }
 
@@ -322,8 +334,18 @@ private fun GameOverPanel(
     onLeaderboard: () -> Unit,
     onMenu: () -> Unit,
 ) {
-    Panel(modifier.background(PondDeep.copy(alpha = 0.6f), RoundedCornerShape(24.dp))) {
-        Text("Game over", style = MaterialTheme.typography.displayMedium, color = Color.White, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    // Flips up toward you like a card when the run ends.
+    val flip = remember { Animatable(70f) }
+    LaunchedEffect(Unit) { flip.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 220f)) }
+    Panel(
+        modifier.graphicsLayer {
+            rotationX = flip.value
+            cameraDistance = 14f * density
+            transformOrigin = TransformOrigin(0.5f, 1f)
+        },
+        tint = PondDeep.copy(alpha = 0.8f),
+    ) {
+        ExtrudedText("Game over", MaterialTheme.typography.displayMedium, Modifier.fillMaxWidth(), layers = 5, textAlign = TextAlign.Center)
         result.group?.let {
             Text("Playing for $it", color = PondLight, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
@@ -363,10 +385,16 @@ private fun GameOverPanel(
 @Composable
 private fun Stat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+        ExtrudedText(value, TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Black), layers = 3)
         Text(label, color = PondLight)
     }
 }
+
+/** A hard drop shadow under HUD text, so it reads over the moving pond (no blur: it draws every frame). */
+private val HudShadow = Shadow(Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 4f))
+
+/** The dark gold under the extruded "Level N!" banner. */
+private val SunDeep = Color(0xFF8A5A00)
 
 /** Debug autopilot ([DebugLaunch]): kick when the tadpole has sunk below the next gap's middle. */
 private fun autopilotKick(e: GameEngine, config: GameConfig): Boolean {

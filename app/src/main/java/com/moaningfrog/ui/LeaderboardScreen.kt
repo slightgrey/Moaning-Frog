@@ -4,7 +4,6 @@ import androidx.compose.ui.text.style.TextAlign
 import com.moaningfrog.data.remote.WeekId
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.produceState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import com.moaningfrog.data.Settings
 import com.moaningfrog.data.remote.Board
 import com.moaningfrog.data.remote.LeaderboardEntry
 import com.moaningfrog.ui.components.Panel
+import com.moaningfrog.ui.components.raised
 import com.moaningfrog.ui.components.ScreenScaffold
 import com.moaningfrog.ui.components.SkinIcon
 import com.moaningfrog.game.Skin
@@ -114,7 +114,7 @@ private fun EntryRow(entry: LeaderboardEntry, isMe: Boolean, extra: String?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (isMe) Lily.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+            .raised(if (isMe) Lily.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.22f), RoundedCornerShape(14.dp), depth = 3.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -40,6 +40,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,6 +57,7 @@ import com.moaningfrog.game.GameRenderer.drawPond
 import com.moaningfrog.game.TutorialProgress
 import com.moaningfrog.game.TutorialStep
 import com.moaningfrog.ui.components.BigButton
+import com.moaningfrog.ui.components.ExtrudedText
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.SoftButton
 import com.moaningfrog.ui.components.activeSkin
@@ -156,7 +158,8 @@ fun TutorialScreen(
             .background(PondDeep)
             .onSizeChanged { viewSize = it },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        // Its own layer: redrawing the pond every frame then leaves the HUD above it alone.
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             if (frame < 0L) return@Canvas // reading frame redraws every display frame
             engine?.let { drawPond(it.state, config, volume, settings.activeSkin()) }
         }
@@ -165,11 +168,11 @@ fun TutorialScreen(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onExit) { Text("‹ Back", color = Color.White) }
-                    Text(
+                    ExtrudedText(
                         "Practice",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        modifier = Modifier.weight(1f),
+                        MaterialTheme.typography.titleLarge,
+                        Modifier.weight(1f),
+                        layers = 3,
                         textAlign = TextAlign.Center,
                     )
                     if (step != TutorialStep.Done) {

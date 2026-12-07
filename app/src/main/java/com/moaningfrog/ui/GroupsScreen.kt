@@ -1,6 +1,5 @@
 package com.moaningfrog.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +44,7 @@ import com.moaningfrog.data.remote.WeekId
 import com.moaningfrog.data.remote.WorldStanding
 import com.moaningfrog.ui.components.BigButton
 import com.moaningfrog.ui.components.Panel
+import com.moaningfrog.ui.components.raised
 import com.moaningfrog.ui.components.ScreenScaffold
 import com.moaningfrog.ui.components.SoftButton
 import kotlinx.coroutines.async
@@ -97,8 +97,8 @@ private fun GroupList(title: String, groups: List<GroupInfo>, onOpen: (String) -
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .raised(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(14.dp), depth = 3.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.Black.copy(alpha = 0.22f))
                     .clickable { onOpen(g.code) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -121,7 +121,7 @@ private fun PrivacyBadge(isPrivate: Boolean) {
         color = if (isPrivate) Color.Black else Color.White,
         style = MaterialTheme.typography.labelMedium,
         modifier = Modifier
-            .background(if (isPrivate) Sun else Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
+            .raised(if (isPrivate) Sun else Color.White.copy(alpha = 0.18f), RoundedCornerShape(50), depth = 2.dp)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -232,7 +232,7 @@ private fun Players(members: List<Member>?, myUid: String?, standing: (String) -
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .background(if (isMe) Lily.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                        .raised(if (isMe) Lily.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.22f), RoundedCornerShape(14.dp), depth = 3.dp)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(m.nickname + if (isMe) " (you)" else "", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -54,7 +54,7 @@ fun SwimPrompt(useMic: Boolean = true, modifier: Modifier = Modifier, backdrop: 
     val line = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black)
     Column(
         modifier
-            .then(if (backdrop) Modifier.background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(24.dp)) else Modifier)
+            .then(if (backdrop) Modifier.raised(Color.Black.copy(alpha = 0.35f)) else Modifier)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

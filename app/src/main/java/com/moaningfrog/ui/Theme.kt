@@ -16,6 +16,11 @@ val Lily = Color(0xFFB8E986)
 val Coral = Color(0xFFE85D75)
 val Sun = Color(0xFFFFD166)
 
+// Companion shades for the raised "3D" buttons: the face, and the darker base it sits on.
+val LilyDeep = Color(0xFF5E9A3A)
+val SoftFace = Color(0xFF26808E)
+val SoftBase = Color(0xFF0E4652)
+
 private val Colors = darkColorScheme(
     primary = Lily,
     onPrimary = Color(0xFF13321A),

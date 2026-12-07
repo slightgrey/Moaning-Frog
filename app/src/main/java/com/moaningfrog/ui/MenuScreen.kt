@@ -28,7 +28,9 @@ import androidx.compose.ui.unit.dp
 import com.moaningfrog.data.Profile
 import com.moaningfrog.data.Settings
 import com.moaningfrog.game.GameRenderer.drawMenuTadpole
+import com.moaningfrog.game.GameRenderer.softShadow
 import com.moaningfrog.ui.components.BigButton
+import com.moaningfrog.ui.components.ExtrudedText
 import com.moaningfrog.ui.components.Panel
 import com.moaningfrog.ui.components.PondBackground
 import com.moaningfrog.ui.components.SoftButton
@@ -66,11 +68,14 @@ fun MenuScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Moaning Frog", style = MaterialTheme.typography.displayLarge, color = Color.White, textAlign = TextAlign.Center)
+            ExtrudedText("Moaning Frog", MaterialTheme.typography.displayLarge, textAlign = TextAlign.Center)
             SwimPrompt(backdrop = false)
             Canvas(Modifier.fillMaxWidth().height(110.dp)) {
                 val r = size.height * 0.22f
-                drawMenuTadpole(Offset(size.width * 0.58f, size.height * 0.5f + kotlin.math.sin(clock * 2f) * 8f), r, clock, skin = skin)
+                val bob = kotlin.math.sin(clock * 2f) // -1 high .. 1 low
+                // A shadow below that firms up as the tadpole bobs down toward it.
+                softShadow(Offset(size.width * 0.5f, size.height * 0.93f), r * (2.6f + 0.4f * bob), 0.22f, 0.22f + 0.08f * bob)
+                drawMenuTadpole(Offset(size.width * 0.58f, size.height * 0.5f + bob * 8f), r, clock, skin = skin)
             }
             Panel {
                 Text("Hi, ${profile.nickname.ifBlank { "swimmer" }}!", style = MaterialTheme.typography.titleLarge, color = Color.White)

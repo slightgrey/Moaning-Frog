@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import com.moaningfrog.ui.Coral
 import com.moaningfrog.ui.Lily
 import com.moaningfrog.ui.Sun
@@ -22,7 +23,8 @@ fun VolumeMeter(level: Float, threshold: Float, modifier: Modifier = Modifier, v
 /** Reads [level] while drawing, so a fast-changing level only redraws, never recomposes. */
 @Composable
 fun VolumeMeter(level: () -> Float, threshold: Float, modifier: Modifier = Modifier, vertical: Boolean = true) {
-    Canvas(modifier) {
+    // Own layer: it redraws every frame with the mic level, and that shouldn't redraw the screen around it.
+    Canvas(modifier.graphicsLayer()) {
         val l = level().coerceIn(0f, 1f)
         val radius = CornerRadius(if (vertical) size.width / 2f else size.height / 2f)
         drawRoundRect(Color.Black.copy(alpha = 0.35f), cornerRadius = radius)
