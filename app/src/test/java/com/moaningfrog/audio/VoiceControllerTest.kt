@@ -211,4 +211,141 @@ class VoiceControllerTest {
         val longGap = repeat(0f, 10) + repeat(0.7f, 30) + repeat(0f, 8) + repeat(0.7f, 10)
         assertEquals(2, kicks(moan(), longGap))
     }
+
+    // --- Moan-only: after talk (several syllables without a pause), kicks wait for a long pause.
+
+    /** A phrase: three syllables with dips between them but no silence. */
+    private val phrase = repeat(0.7f, 10) + repeat(0.4f, 3) + repeat(0.7f, 10) + repeat(0.4f, 3) + repeat(0.7f, 10)
+
+    /** Feeds 20 ms readings to one controller on a clock that keeps running between calls. */
+    private class Mic(val vc: VoiceController) {
+        var now = 1000L
+        fun kicks(frames: List<Float>): Int = frames.count { l ->
+            now += 20
+            vc.update(l, nowMs = now, voiced = true, rawLevel = l).kick != null
+        }
+    }
+
+    @Test
+    fun talkLocksKicksUntilALongPause() {
+        val mic = Mic(moan())
+        // The phrase's first syllable kicks: nothing yet says it's talk.
+        assertEquals(1, mic.kicks(repeat(0f, 10) + phrase))
+        // The next phrase after a breath pause doesn't kick, and neither does an "ahh" after one.
+        assertEquals(0, mic.kicks(repeat(0f, 15) + phrase + repeat(0f, 15) + repeat(0.7f, 10)))
+        // Once the lock has run out, a moan kicks again.
+        val long = (VoiceController.TALK_LOCK_MS / 20).toInt()
+        assertEquals(1, mic.kicks(repeat(0f, long) + repeat(0.7f, 10)))
+    }
+
+    @Test
+    fun aMoanerWhoSetOffTheLockIsFreeAgainWhileStillMoaning() {
+        val mic = Mic(moan())
+        // A wobbly "ahh-ah" sets off the lock...
+        mic.kicks(repeat(0f, 10) + repeat(0.7f, 10) + repeat(0.4f, 3) + repeat(0.7f, 10))
+        // ...then steady "ah"s with short pauses: blocked at first, but they kick again once the
+        // lock runs out, without needing a long silence.
+        val ah = repeat(0.7f, 10) + repeat(0f, 15) // one "ah" every 0.5 s
+        val kicks = List(8) { mic.kicks(repeat(0f, 0) + ah) }
+        assertEquals(0, kicks.first())
+        assertEquals(1, kicks.last())
+    }
+
+    @Test
+    fun blockedSyllablesGiveNoHoldLift() {
+        val vc = moan()
+        val frames = repeat(0f, 10) + phrase
+        val holds = frames.mapIndexed { i, l -> vc.update(l, nowMs = 1000L + i * 20L, voiced = true, rawLevel = l).hold }
+        // Lift only during the first (kicked) syllable, before the dip.
+        assertTrue(holds.subList(10, 18).any { it > 0f })
+        assertTrue(holds.subList(25, frames.size).all { it == 0f })
+    }
+
+    @Test
+    fun reportsWhyAnOnsetDidntKick() {
+        val vc = moan()
+        val mic = Mic(vc)
+        mic.kicks(repeat(0f, 10) + repeat(0.7f, 10))
+        assertEquals(VoiceController.Onset.KICK, vc.lastOnset)
+        mic.kicks(repeat(0.4f, 3) + repeat(0.7f, 10))
+        assertEquals(VoiceController.Onset.SECOND_SYLLABLE, vc.lastOnset)
+        mic.kicks(repeat(0f, 10) + repeat(0.7f, 10))
+        assertEquals(VoiceController.Onset.TALK_LOCK, vc.lastOnset)
+    }
+
+    @Test
+    fun moanOnlyOffStillKicksEverySyllable() {
+        assertEquals(3, kicks(VoiceController(threshold = 0.35f), repeat(0f, 10) + phrase))
+    }
+
+    // --- Moan-only pitch check: a moan must start higher than the player talks.
+
+    private fun pitched() = moan().apply { talkPitchHz = 140f }
+
+    /** Feeds [frames] 20 ms readings of a voice at [hz] (0 = silence). */
+    private fun Mic.say(frames: List<Float>, hz: Float): Int = frames.count { l ->
+        now += 20
+        vc.update(l, nowMs = now, voiced = l > 0f, rawLevel = l, pitchHz = if (l > 0f) hz else 0f).kick != null
+    }
+
+    @Test
+    fun aMoanAboveTalkingPitchKicks() {
+        val vc = pitched()
+        assertEquals(1, Mic(vc).say(repeat(0f, 10) + repeat(0.7f, 10), hz = 220f))
+        assertEquals(VoiceController.Onset.KICK, vc.lastOnset)
+        assertEquals(220f, vc.lastOnsetPitchHz, 0.01f)
+    }
+
+    @Test
+    fun aWordAtTalkingPitchDoesntKick() {
+        val vc = pitched()
+        assertEquals(0, Mic(vc).say(repeat(0f, 10) + repeat(0.7f, 10), hz = 135f))
+        assertEquals(VoiceController.Onset.TALK_PITCH, vc.lastOnset)
+    }
+
+    @Test
+    fun aMoanRightAfterAWordStillKicks() {
+        val mic = Mic(pitched())
+        assertEquals(0, mic.say(repeat(0f, 10) + repeat(0.7f, 10), hz = 135f))
+        assertEquals(1, mic.say(repeat(0f, 15) + repeat(0.7f, 10), hz = 220f))
+    }
+
+    @Test
+    fun aQuickAhThatStopsBeforeThreeReadingsStillKicks() {
+        val vc = pitched()
+        // 60 ms of voice: the onset needs one reading, then the voice is gone.
+        assertEquals(1, Mic(vc).say(repeat(0f, 10) + repeat(0.7f, 3) + repeat(0f, 15), hz = 220f))
+        assertEquals(VoiceController.Onset.KICK, vc.lastOnset)
+    }
+
+    @Test
+    fun aPitchReadingAnOctaveTooLowCountsAnOctaveUp() {
+        val vc = pitched()
+        // A 240 Hz moan the detector reads as 120 Hz.
+        assertEquals(1, Mic(vc).say(repeat(0f, 10) + repeat(0.7f, 10), hz = 76f))
+    }
+
+    @Test
+    fun theKickWaitsOnlyForAFewPitchReadings() {
+        val vc = pitched()
+        val mic = Mic(vc)
+        mic.say(repeat(0f, 10), hz = 0f)
+        var kickedAt = -1
+        for (i in 0 until 10) if (mic.say(listOf(0.7f), hz = 220f) == 1) kickedAt = i
+        // Readings 1..3 come in 60 ms; the onset itself needs VOICE_CONFIRM-like time anyway.
+        assertTrue("kicked at chunk $kickedAt", kickedAt in 1..3)
+    }
+
+    @Test
+    fun noTalkingPitchMeansNoPitchCheck() {
+        assertEquals(1, Mic(moan()).say(repeat(0f, 10) + repeat(0.7f, 10), hz = 120f))
+    }
+
+    @Test
+    fun talkPitchFromCalibrationIsTheUpperQuarterAndNeedsEnoughVoice() {
+        // A sentence falling from 160 to 120 Hz, plus octave slips that must not count as high.
+        val readings = List(40) { 120f + it } + List(10) { 300f }
+        assertEquals(150f, VoiceController.talkPitchFrom(readings), 3f)
+        assertEquals(0f, VoiceController.talkPitchFrom(List(10) { 140f }), 0f)
+    }
 }

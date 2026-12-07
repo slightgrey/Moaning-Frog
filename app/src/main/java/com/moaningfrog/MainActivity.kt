@@ -181,7 +181,7 @@ private fun Navigation(container: AppContainer, settings: Settings, profile: Pro
             onVoiceLab = { screen = Screen.VoiceLab },
             onBack = { screen = Screen.Menu },
         )
-        Screen.VoiceLab -> VoiceLabScreen(micAllowed = micAllowed, onBack = { screen = Screen.Settings })
+        Screen.VoiceLab -> VoiceLabScreen(settings = settings, micAllowed = micAllowed, onBack = { screen = Screen.Settings })
     }
 
     if (showDenied) {

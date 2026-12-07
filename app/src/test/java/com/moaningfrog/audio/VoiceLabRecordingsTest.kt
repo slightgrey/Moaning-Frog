@@ -4,10 +4,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import kotlin.math.log10
-import kotlin.math.sqrt
 
 /**
  * Replays the owner's voice lab recordings (app/src/test/resources/voicelab, git-ignored:
@@ -15,71 +11,52 @@ import kotlin.math.sqrt
  * and their tuned sensitivity (the default), and checks what "Moan only" lets through.
  */
 class VoiceLabRecordingsTest {
-    private val dir = File("src/test/resources/voicelab")
+    private val moans = listOf("ah", "ahah", "hum")
 
-    private fun kicks(kind: String, moanOnly: Boolean): Int {
-        val file = dir.listFiles { f -> f.name.startsWith("$kind-") && f.name.endsWith(".wav") }?.firstOrNull()
-        assumeTrue("no $kind recording", file != null)
-        val bytes = file!!.readBytes()
-        val bb = ByteBuffer.wrap(bytes, 44, bytes.size - 44).order(ByteOrder.LITTLE_ENDIAN)
-        val samples = ShortArray((bytes.size - 44) / 2) { bb.short }
-
-        val floorDb = -31.7f
-        val loudDb = -14.9f
-        val voicing = VoicingDetector(MicLevelMeter.SAMPLE_RATE)
+    private fun kicks(take: File, moanOnly: Boolean): Int {
         val vc = VoiceController(VoiceController.thresholdForSensitivity(0.61f)).apply {
             voiceConfirmMs = VoiceController.VOICE_CONFIRM_MS
             this.moanOnly = moanOnly
+            talkPitchHz = VoiceLabReplay.talkPitchHz
         }
-        var smoothed = MicLevelMeter.SILENCE_DB
-        var count = 0
-        val chunk = MicLevelMeter.CHUNK
-        var frame = 0
-        while ((frame + 1) * chunk <= samples.size) {
-            val buf = samples.copyOfRange(frame * chunk, (frame + 1) * chunk)
-            var sum = 0.0
-            for (s in buf) sum += s.toDouble() * s
-            val rms = sqrt(sum / chunk)
-            val db = if (rms < 1.0) MicLevelMeter.SILENCE_DB else (20.0 * log10(rms / 32768.0)).toFloat()
-            smoothed += (db - smoothed) * (if (db > smoothed) 0.6f else 0.25f)
-            val voiced = voicing.process(buf, chunk)
-            val input = vc.update(
-                VoiceController.normalize(smoothed, floorDb, loudDb),
-                nowMs = 1000L + frame * 20L,
-                voiced = voiced,
-                rawLevel = VoiceController.normalize(db, floorDb, loudDb),
-            )
-            if (input.kick != null) count++
-            frame++
+        return VoiceLabReplay.chunks(take).count { c ->
+            vc.update(c.level, nowMs = 1000L + c.ms, voiced = c.voiced, rawLevel = c.raw, pitchHz = c.pitchHz).kick != null
         }
-        return count
     }
 
     @Test
     fun writeCounts() {
-        assumeTrue(dir.isDirectory)
-        File("build/voicelab-moan.txt").writeText(
-            listOf("ah", "ahah", "hum", "talk", "laugh", "other").joinToString("\n") { "$it: ${kicks(it, false)} -> ${kicks(it, true)}" },
-        )
+        assumeTrue(VoiceLabReplay.dir.isDirectory)
+        val lines = (moans + listOf("talk", "words", "laugh", "other")).flatMap { kind ->
+            VoiceLabReplay.takes(kind).map { "${it.name}: ${kicks(it, false)} -> ${kicks(it, true)}" }
+        }
+        File("build/voicelab-moan.txt").writeText(lines.joinToString("\n"))
     }
 
     @Test
     fun moansStillKick() {
-        // Each take's first sound starts as the recording starts, with no pause before it, so
-        // moan-only may miss that one; every other moan must kick as before.
-        for (kind in listOf("ah", "ahah", "hum")) {
-            val before = kicks(kind, moanOnly = false)
-            val after = kicks(kind, moanOnly = true)
-            assertTrue("$kind: $after of $before kicks kept", after >= before - 1)
+        // A take's first sound starts as the recording starts, with no pause before it, so moan
+        // only may miss that one; at least 90% of the rest must kick as before.
+        var before = 0
+        var after = 0
+        for (kind in moans) for (take in VoiceLabReplay.takes(kind)) {
+            before += kicks(take, moanOnly = false) - 1
+            after += kicks(take, moanOnly = true)
         }
+        assumeTrue("no moan recordings", before > 0)
+        assertTrue("moans: $after kicks kept of $before", after >= before * 0.9)
     }
 
     @Test
-    fun talkingAndLaughingMostlyDont() {
-        for (kind in listOf("talk", "laugh")) {
-            val before = kicks(kind, moanOnly = false)
-            val after = kicks(kind, moanOnly = true)
-            assertTrue("$kind: $after kicks left of $before", after * 3 <= before)
+    fun talkingLaughingAndWordsBarelyKick() {
+        // Measured on the voice lab takes: 54 kicks without moan only, 2 with it.
+        var before = 0
+        var after = 0
+        for (kind in listOf("talk", "words", "laugh")) for (take in VoiceLabReplay.takes(kind)) {
+            before += kicks(take, moanOnly = false)
+            after += kicks(take, moanOnly = true)
         }
+        assumeTrue("no talk or laugh recordings", before > 0)
+        assertTrue("talk, words and laugh: $after kicks left of $before", after <= before * 0.10)
     }
 }

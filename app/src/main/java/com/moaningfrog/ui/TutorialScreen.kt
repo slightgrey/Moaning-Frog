@@ -90,6 +90,7 @@ fun TutorialScreen(
     voice.threshold = VoiceController.thresholdForSensitivity(settings.sensitivity)
     voice.voiceConfirmMs = if (settings.voiceRequired) VoiceController.VOICE_CONFIRM_MS else 0L
     voice.moanOnly = settings.moanOnly
+    voice.talkPitchHz = settings.talkPitchHz
     val progress = remember { TutorialProgress() }
 
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
@@ -125,7 +126,7 @@ fun TutorialScreen(
                 val norm = if (micAllowed) VoiceController.normalize(meter.db.value, settings.noiseFloorDb, settings.loudDb) else 0f
                 val raw = if (micAllowed) VoiceController.normalize(meter.rawDb.value, settings.noiseFloorDb, settings.loudDb) else 0f
                 val voiced = !settings.voiceRequired || meter.voiced.value
-                val input = if (micAllowed) voice.update(norm, nowMs, 0L, voiced, raw) else SwimInput.None
+                val input = if (micAllowed) voice.update(norm, nowMs, 0L, voiced, raw, meter.pitchHz.value) else SwimInput.None
                 if (input.kick != null) pendingKick = input.kick
                 var kicked = false
                 acc += frameDt

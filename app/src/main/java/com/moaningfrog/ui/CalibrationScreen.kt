@@ -1,6 +1,8 @@
 package com.moaningfrog.ui
 
 import android.os.SystemClock
+import android.util.Log
+import com.moaningfrog.BuildConfig
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,10 +34,11 @@ import com.moaningfrog.ui.components.rememberMicMeter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class CalStep { Intro, Quiet, Loud, TooQuiet, Done }
+private enum class CalStep { Intro, Quiet, Loud, Talk, TooQuiet, TalkMissed, Done }
 
 /**
- * Two short measurements: the room's noise floor, then the player's loud voice.
+ * Three short measurements: the room's noise floor, the player's loud voice, then their normal
+ * talking voice (its pitch, so "Moan only" can tell talking from moaning).
  * Every phone's mic and every room differ, so this keeps the game fair everywhere.
  */
 @Composable
@@ -49,6 +52,7 @@ fun CalibrationScreen(
     val db by meter.db.collectAsState()
     val voiced by meter.voiced.collectAsState()
     val rawDb by meter.rawDb.collectAsState()
+    val pitch by meter.pitchHz.collectAsState()
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf(if (settings.calibrated) CalStep.Done else CalStep.Intro) }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -74,6 +78,44 @@ fun CalibrationScreen(
         return sorted[((sorted.size - 1) * p).toInt()]
     }
 
+    /** Pitch readings of loud, voiced sound for [seconds], one per mic chunk. */
+    suspend fun measurePitch(seconds: Float, floor: Float, loud: Float): List<Float> {
+        val readings = ArrayList<Float>()
+        val start = SystemClock.uptimeMillis()
+        while (true) {
+            val elapsed = (SystemClock.uptimeMillis() - start) / 1000f
+            if (elapsed >= seconds) break
+            progress = elapsed / seconds
+            if (meter.voiced.value && VoiceController.normalize(meter.db.value, floor, loud) >= 0.25f) readings += meter.pitchHz.value
+            delay(20)
+        }
+        progress = 1f
+        return readings
+    }
+
+    var floorDb by remember { mutableFloatStateOf(settings.noiseFloorDb) }
+    var loudDb by remember { mutableFloatStateOf(settings.loudDb) }
+
+    fun measureTalk() {
+        scope.launch {
+            step = CalStep.Talk
+            delay(300)
+            val readings = measurePitch(6f, floorDb, loudDb)
+            val talkPitch = VoiceController.talkPitchFrom(readings)
+            if (BuildConfig.DEBUG) {
+                val sorted = readings.sorted()
+                Log.i("MFMoan", "calibration talk: %d readings, median %.0f Hz -> talking pitch %.0f Hz".format(
+                    readings.size, sorted.getOrElse(sorted.size / 2) { 0f }, talkPitch))
+            }
+            if (talkPitch <= 0f) {
+                step = CalStep.TalkMissed
+            } else {
+                repo.saveCalibration(floorDb, loudDb, talkPitch)
+                step = CalStep.Done
+            }
+        }
+    }
+
     fun run() {
         scope.launch {
             step = CalStep.Quiet
@@ -85,8 +127,9 @@ fun CalibrationScreen(
             if (loud - floor < 10f) {
                 step = CalStep.TooQuiet
             } else {
-                repo.saveCalibration(floor, loud)
-                step = CalStep.Done
+                floorDb = floor
+                loudDb = loud
+                measureTalk()
             }
         }
     }
@@ -96,7 +139,11 @@ fun CalibrationScreen(
             CalStep.Intro -> {
                 Panel {
                     Text("Your tadpole swims when you make a sound.", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Text("First we listen to the room for 2 seconds, then to your loudest \"AAAH!\" for 2 seconds.", color = Color.White)
+                    Text(
+                        "First we listen to the room for 2 seconds, then to your loudest \"AAAH!\" for 2 seconds, " +
+                            "then to you talking normally for 6 seconds.",
+                        color = Color.White,
+                    )
                 }
                 VolumeMeter(normalizedRaw(db), threshold = 1f, modifier = Modifier.fillMaxWidth().height(22.dp), vertical = false)
                 BigButton("Start", ::run)
@@ -112,6 +159,27 @@ fun CalibrationScreen(
                 }
                 VolumeMeter(normalizedRaw(db), threshold = 1f, modifier = Modifier.fillMaxWidth().height(22.dp), vertical = false)
             }
+            CalStep.Talk -> {
+                Panel {
+                    Text("Now just talk normally", style = MaterialTheme.typography.headlineMedium, color = Lily)
+                    Text("Say anything, like you're chatting with friends. This teaches the game what talking sounds like, so it won't swim.", color = Color.White)
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                }
+                VolumeMeter(normalizedRaw(db), threshold = 1f, modifier = Modifier.fillMaxWidth().height(22.dp), vertical = false)
+            }
+            CalStep.TalkMissed -> {
+                Panel {
+                    Text("We couldn't hear you talking.", style = MaterialTheme.typography.titleMedium, color = Sun)
+                    Text("Talk a little louder, closer to the phone. Without it, single words may make the tadpole swim.", color = Color.White)
+                }
+                BigButton("Try again", ::measureTalk)
+                SoftButton("Skip", onClick = {
+                    scope.launch {
+                        repo.saveCalibration(floorDb, loudDb, 0f)
+                        step = CalStep.Done
+                    }
+                })
+            }
             CalStep.TooQuiet -> {
                 Panel {
                     Text("That wasn't much louder than the room.", style = MaterialTheme.typography.titleMedium, color = Sun)
@@ -119,7 +187,7 @@ fun CalibrationScreen(
                 }
                 BigButton("Try again", ::run)
             }
-            CalStep.Done -> TryItOut(db, rawDb, voiced, settings, onDone, onRedo = ::run)
+            CalStep.Done -> TryItOut(db, rawDb, voiced, pitch, settings, onDone, onRedo = ::run)
         }
     }
 }
@@ -128,16 +196,17 @@ fun CalibrationScreen(
 private fun normalizedRaw(db: Float) = VoiceController.normalize(db, -70f, -10f)
 
 @Composable
-private fun TryItOut(db: Float, rawDb: Float, voiced: Boolean, settings: Settings, onDone: () -> Unit, onRedo: () -> Unit) {
+private fun TryItOut(db: Float, rawDb: Float, voiced: Boolean, pitch: Float, settings: Settings, onDone: () -> Unit, onRedo: () -> Unit) {
     val voice = remember { VoiceController() }
     voice.threshold = VoiceController.thresholdForSensitivity(settings.sensitivity)
     voice.voiceConfirmMs = if (settings.voiceRequired) VoiceController.VOICE_CONFIRM_MS else 0L
     voice.moanOnly = settings.moanOnly
+    voice.talkPitchHz = settings.talkPitchHz
     val level = VoiceController.normalize(db, settings.noiseFloorDb, settings.loudDb)
     var kicks by remember { mutableIntStateOf(0) }
     val raw = VoiceController.normalize(rawDb, settings.noiseFloorDb, settings.loudDb)
-    LaunchedEffect(level, raw, voiced) {
-        if (voice.update(level, SystemClock.uptimeMillis(), voiced = voiced || !settings.voiceRequired, rawLevel = raw).kick != null) kicks++
+    LaunchedEffect(level, raw, voiced, pitch) {
+        if (voice.update(level, SystemClock.uptimeMillis(), voiced = voiced || !settings.voiceRequired, rawLevel = raw, pitchHz = pitch).kick != null) kicks++
     }
     Panel {
         Text("All set!", style = MaterialTheme.typography.headlineMedium, color = Lily)

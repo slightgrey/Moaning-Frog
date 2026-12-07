@@ -22,7 +22,7 @@ Swim through the gaps between reeds, roots, rocks and weeds. Every 10 obstacles 
   <img src="screenshots/credits.png" width="24%" alt="Credits: the story behind the game, developer links and Check for updates">
 </p>
 
-Made for fun at parties and with friends: a short tutorial, tadpole skins to unlock, named groups, and group, weekly and global leaderboards. **Moan only** (on by default) lets only moans and hums kick; talking and laughing around the phone mostly don't.
+Made for fun at parties and with friends: a short tutorial, tadpole skins to unlock, named groups, and group, weekly and global leaderboards. **Moan only** (on by default) lets only moans and hums kick; talking, single words and laughing around the phone mostly don't. It learns how high you talk during voice calibration.
 
 ## Share with the group
 

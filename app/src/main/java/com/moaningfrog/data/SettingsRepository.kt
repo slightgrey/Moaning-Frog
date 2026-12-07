@@ -17,11 +17,13 @@ data class Settings(
     val calibrated: Boolean = false,
     val noiseFloorDb: Float = -60f,
     val loudDb: Float = -20f,
+    /** The player's talking pitch from calibration, or 0 if not measured yet. Moan only uses it. */
+    val talkPitchHz: Float = 0f,
     /** 0..1, higher = smaller sounds trigger a kick. 0.61 is the owner's tuned value. */
     val sensitivity: Float = 0.61f,
     /** Only a human voice kicks; claps, knocks and other noises are ignored. */
     val voiceOnly: Boolean = true,
-    /** Strict: only moans ("ahh", humming) kick, each after a short pause; talking and laughing mostly don't. */
+    /** Strict: only moans ("ahh", humming) kick, each after a short pause; talking and laughing lock kicks for a moment. */
     val moanOnly: Boolean = true,
     val sfxOn: Boolean = true,
     /** The practice tutorial was finished or skipped; it shows before the first real game. */
@@ -51,6 +53,7 @@ class SettingsRepository(private val context: Context) {
         val calibrated = booleanPreferencesKey("calibrated")
         val noiseFloorDb = floatPreferencesKey("noise_floor_db")
         val loudDb = floatPreferencesKey("loud_db")
+        val talkPitchHz = floatPreferencesKey("talk_pitch_hz")
         val sensitivity = floatPreferencesKey("sensitivity")
         val sfxOn = booleanPreferencesKey("sfx_on")
         val voiceOnly = booleanPreferencesKey("voice_only")
@@ -72,6 +75,7 @@ class SettingsRepository(private val context: Context) {
             calibrated = p[Keys.calibrated] ?: d.calibrated,
             noiseFloorDb = p[Keys.noiseFloorDb] ?: d.noiseFloorDb,
             loudDb = p[Keys.loudDb] ?: d.loudDb,
+            talkPitchHz = p[Keys.talkPitchHz] ?: d.talkPitchHz,
             sensitivity = p[Keys.sensitivity] ?: d.sensitivity,
             sfxOn = p[Keys.sfxOn] ?: d.sfxOn,
             voiceOnly = p[Keys.voiceOnly] ?: d.voiceOnly,
@@ -116,10 +120,11 @@ class SettingsRepository(private val context: Context) {
         return improved
     }
 
-    suspend fun saveCalibration(noiseFloorDb: Float, loudDb: Float) {
+    suspend fun saveCalibration(noiseFloorDb: Float, loudDb: Float, talkPitchHz: Float) {
         context.prefs.edit {
             it[Keys.noiseFloorDb] = noiseFloorDb
             it[Keys.loudDb] = loudDb
+            it[Keys.talkPitchHz] = talkPitchHz
             it[Keys.calibrated] = true
         }
     }

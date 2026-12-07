@@ -26,6 +26,13 @@ class VoicingDetector(
     var pitchHz: Float = 0f
         private set
 
+    /**
+     * How far the latest window is from repeating itself inside the voice range: the deepest dip
+     * of YIN's normalized difference. Near 0 for a clean voice, about 1 for noise.
+     */
+    var aperiodicity: Float = 1f
+        private set
+
     private val rate = sampleRate.toFloat() / DECIMATE
     private val tauMax = (rate / minHz).toInt()
     private val window = FloatArray(WINDOW)
@@ -50,6 +57,7 @@ class VoicingDetector(
         accCount = 0
         voiced = false
         pitchHz = 0f
+        aperiodicity = 1f
     }
 
     /** Feeds [n] samples, then returns whether the most recent window sounds like a voice. */
@@ -76,6 +84,7 @@ class VoicingDetector(
     private fun analyze() {
         voiced = false
         pitchHz = 0f
+        aperiodicity = 1f
         if (filled < WINDOW) return
 
         // Difference function d(tau) over a fixed span, so every lag compares equal lengths.
@@ -95,6 +104,10 @@ class VoicingDetector(
             running += diff[tau]
             cmnd[tau] = if (running <= 0f) 1f else diff[tau] * tau / running
         }
+
+        var deepest = 1f
+        for (t in tauMin..tauMax) deepest = minOf(deepest, cmnd[t])
+        aperiodicity = deepest
 
         // The period: the first dip below the threshold inside the voice range, at its bottom.
         var found = -1

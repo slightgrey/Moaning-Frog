@@ -28,12 +28,13 @@ object VoiceLab {
         Kind("ah", "Long ahhh", "Ahhh… ahhhhh… like you're playing"),
         Kind("ahah", "Fast ah-ah-ah", "Quick short ahs, as fast as you'd play"),
         Kind("hum", "Humming", "Mmmm… with your mouth closed"),
-        Kind("talk", "Talking", "Just chat normally, read something out loud"),
+        Kind("talk", "Talking", "Chat with natural pauses, like at a party"),
+        Kind("words", "Single words", "Short words with pauses: yeah… okay… what?… no way…"),
         Kind("laugh", "Laughing", "Laugh like at a party"),
         Kind("other", "Anything else", "Singing, shouting a word, coughing… (say what in chat)"),
     )
 
-    const val SECONDS = 6
+    const val SECONDS = 10
 
     fun dir(context: Context) = File(context.filesDir, "voicelab")
 

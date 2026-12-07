@@ -130,7 +130,7 @@ fun SettingsScreen(
             Panel {
                 ToggleRow("Moan only", settings.moanOnly) { v -> scope.launch { container.settings.setMoanOnly(v) } }
                 Text(
-                    "Only ahh… and mmm… kick – talking and laughing mostly don't. Leave a tiny pause between moans.",
+                    "Only ahh… and mmm… kick – talking and laughing don't. Leave a tiny pause between moans. After talking, the tadpole waits a moment before it listens again.",
                     color = PondLight,
                     style = MaterialTheme.typography.bodySmall,
                 )
